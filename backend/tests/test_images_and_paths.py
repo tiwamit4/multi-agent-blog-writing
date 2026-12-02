@@ -1,14 +1,10 @@
 from __future__ import annotations
 
-import zipfile
-from io import BytesIO
-
 import pytest
 
 from blog_writer import images as image_module
 from blog_writer.images import decide_images, validate_image_plan
 from blog_writer.models import GlobalImagePlan, ImageSpec
-from ui import results
 
 
 def image_spec(**overrides) -> ImageSpec:
@@ -86,43 +82,6 @@ def test_decide_images_skips_invalid_image_plan(sample_state) -> None:
     assert result["md_with_placeholders"] == "# Article\n\nBody."
     assert result["image_specs"] == []
     assert "Image planning skipped" in result["research_errors"][0]
-
-
-def test_local_image_paths_cannot_escape_images_root(tmp_path, monkeypatch) -> None:
-    project = tmp_path / "project"
-    images = project / "images"
-    safe_directory = images / "blog" / "run"
-    safe_directory.mkdir(parents=True)
-    safe_image = safe_directory / "diagram.png"
-    safe_image.write_bytes(b"png")
-    secret = project / "secret.txt"
-    secret.write_text("secret", encoding="utf-8")
-
-    monkeypatch.setattr(results, "PROJECT_DIR", project)
-    monkeypatch.setattr(results, "IMAGES_ROOT", images)
-
-    assert results._resolve_image_path("images/blog/run/diagram.png") == safe_image
-    assert results._resolve_image_path("images/../secret.txt") is None
-
-    archive = results.images_zip(safe_directory)
-    assert archive is not None
-    with zipfile.ZipFile(BytesIO(archive)) as bundle:
-        assert bundle.namelist() == ["images/blog/run/diagram.png"]
-
-
-def test_markdown_bundle_ignores_an_outside_directory(tmp_path, monkeypatch) -> None:
-    project = tmp_path / "project"
-    images = project / "images"
-    outside = project / "outside"
-    images.mkdir(parents=True)
-    outside.mkdir()
-    (outside / "secret.txt").write_text("secret", encoding="utf-8")
-    monkeypatch.setattr(results, "PROJECT_DIR", project)
-    monkeypatch.setattr(results, "IMAGES_ROOT", images)
-
-    archive = results.bundle_zip("# Blog", "article.md", outside)
-    with zipfile.ZipFile(BytesIO(archive)) as bundle:
-        assert bundle.namelist() == ["article.md"]
 
 
 def test_articles_with_the_same_title_are_stored_per_run(

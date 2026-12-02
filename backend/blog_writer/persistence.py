@@ -92,7 +92,7 @@ def restore_state_types(state: dict[str, Any]) -> dict[str, Any]:
 
 
 class RunStore:
-    """Small SQLite repository for Streamlit-facing run metadata."""
+    """Small SQLite repository for UI-facing run metadata."""
 
     def __init__(self, path: Path) -> None:
         """Create a store backed by the given SQLite database path."""

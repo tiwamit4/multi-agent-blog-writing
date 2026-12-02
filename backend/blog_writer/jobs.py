@@ -1,4 +1,4 @@
-"""Background execution wrapper for Streamlit-triggered LangGraph runs."""
+"""Background execution wrapper for LangGraph runs."""
 
 from __future__ import annotations
 

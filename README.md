@@ -1,6 +1,6 @@
 # Multi-Agent Blog Writing
 
-A Streamlit application that uses LangGraph agents to research, plan, write, and illustrate technical blog posts.
+A React and FastAPI application that uses LangGraph agents to research, plan, write, and illustrate technical blog posts.
 
 ## Workflow
 
@@ -37,16 +37,15 @@ Router ---- closed book -------------------+
 - Python 3.12 recommended
 - A Groq API key
 - Tavily and Google API keys for research and image generation
-- Optional for React frontend: [Bun](https://bun.com/docs/installation) 1.4.3+
+- For local frontend development: [Bun](https://bun.com/docs/installation) 1.4.3+
 
 ## Project Layout
 
 ```text
 frontend/           Bun server and React/TypeScript UI
-backend/            Python API, agents, tests, and Streamlit app
+backend/            Python API, agents, and tests
   api/              FastAPI endpoints
   blog_writer/      Shared workflow and integrations
-  ui/               Streamlit UI components
   .env              API keys (local only)
   data/             SQLite database
   output/           Generated articles and images
@@ -90,30 +89,6 @@ BLOG_WRITER_DB_PATH=data/blog_writer.sqlite3
 
 Do not commit the `.env` file or expose real API keys.
 
-## Run the Streamlit Application
-
-Run directly from the repository root (`D:\code\multi-agent-blog-writing`):
-
-```bash
-streamlit run bwa_frontend.py
-```
-
-Alternatively, use `python -m streamlit run bwa_frontend.py`. The root entrypoint
-loads `backend/.env` and launches the existing app in `backend/bwa_frontend.py`.
-Running the same command from `backend` continues to work.
-
-Then open the local URL printed by Streamlit, normally:
-
-```text
-http://localhost:8501
-```
-
-Generated articles and images are saved under `backend/output/`.
-
-To remove an old blog in Streamlit, use **Past blogs** for a finished article or
-**Persistent runs** for a completed or failed run. Select the item, tick the
-confirmation box, and click its Delete button. Active runs cannot be deleted.
-
 ## Run Both Services with Docker
 
 Install and start Docker Desktop with Linux containers enabled. Keep your API
@@ -131,7 +106,7 @@ API requests to the backend container and starts after its health check passes.
 The Docker backend stores its database and generated output in the `backend-data`
 and `backend-output` named volumes. These survive `docker compose down` and
 container rebuilds, but are separate from the local `backend/data/` and
-`backend/output/` folders used by Streamlit. Do not use `docker compose down -v`
+`backend/output/` folders used by the local API. Do not use `docker compose down -v`
 if you want to keep the blogs saved in Docker.
 API keys are loaded into the backend at runtime; `.env` files are excluded from
 both image build contexts.
@@ -148,7 +123,19 @@ Compose. Rebuild with `docker compose up --build -d` after code changes.
 
 ## Run the React Frontend
 
-Start the optional API and React app in separate terminals:
+For local development, activate the Python environment with the backend
+dependencies installed, run `bun install` once in `frontend/`, then start both
+services from the repository root:
+
+```bash
+python main.py
+```
+
+Open http://localhost:5173. Both services log to this terminal; press Ctrl+C
+to stop them. If the default ports are busy, use
+`python main.py --api-port 8001 --frontend-port 5174`.
+
+Alternatively, start the API and React app in separate terminals:
 
 ```bash
 cd backend

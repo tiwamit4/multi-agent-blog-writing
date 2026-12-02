@@ -1,4 +1,4 @@
-"""Shared deletion of saved blogs from the API and Streamlit sidebar."""
+"""Shared deletion of saved blogs and their generated artifacts."""
 
 from __future__ import annotations
 

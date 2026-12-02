@@ -1,4 +1,4 @@
-"""Shared state creation and approval transitions for Streamlit and the API."""
+"""Shared state creation and approval transitions for the API."""
 
 from __future__ import annotations
 

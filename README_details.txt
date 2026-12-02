@@ -15,7 +15,6 @@ Features
 - Allows each generated section to be edited or regenerated before final approval.
 - Supports cooperative cancellation with live per-agent progress.
 - Persists graph checkpoints, run state, metrics, logs, and status in SQLite.
-- Resumes interrupted, cancelled, or failed runs from their latest successful graph step.
 - Regenerates one selected section without rewriting the others.
 - Displays token usage, latency, LLM calls, and estimated Groq text cost.
 - Merges sections into a complete Markdown article.
@@ -23,7 +22,6 @@ Features
 - Displays the plan, evidence, Markdown preview, images, and execution logs.
 - Saves generated blogs locally and allows previous Markdown files to be loaded.
 - Downloads Markdown, images, or a combined ZIP bundle.
-- Keeps the Streamlit UI and adds an optional React/FastAPI interface for the same workflow.
 
 Project Structure
 
@@ -41,19 +39,17 @@ multi-agent-blog-writing/
 |   |-- .env            # Local credentials, not committed
 |   |-- api/            # FastAPI routes and schemas
 |   |-- blog_writer/    # Shared workflow and agents
-|   |-- ui/             # Existing Streamlit components
 |   |-- tests/
 |   |-- data/           # SQLite database
 |   |-- output/         # Generated articles and images
 |   |-- bwa_backend.py
-|   |-- bwa_frontend.py
 |   `-- requirements.txt
 |-- docker-compose.yml
 `-- README.md
 
 Usage
 
-Use the Workspace selector in the Streamlit sidebar to switch between blog writing and topic discovery. The optional React frontend currently focuses on the blog-writing workflow.
+Use the Workspace selector in the React sidebar to switch between Blog Writer and Topic Discovery.
 
 Token and Cost Tuning
 
@@ -73,7 +69,7 @@ Discovery uses two recent-news searches and three broader technical searches. Th
 
 overall score = 45% freshness + 40% evidence strength + 15% content-gap strength
 
-Discovery runs use the same SQLite checkpoints, cancellation, metrics, and resume controls as blog-generation runs.
+Discovery runs use the same SQLite checkpoints, cancellation, and metrics as blog-generation runs.
 
 Write a blog:
 
@@ -87,8 +83,7 @@ Write a blog:
 8. Follow live agent progress or cancel the active generation.
 9. Review each generated section, edit Markdown directly, or regenerate only the section that needs work.
 10. Click Approve sections and build final article.
-11. Regenerate individual sections from the Plan tab later when needed.
-12. Review and download the Markdown, images, or combined bundle.
+11. Review and download the Markdown, images, or combined bundle.
 
 Run the React frontend:
 
@@ -103,7 +98,7 @@ Set API_BASE_URL in frontend/.env before bun run dev if the API is not running a
 
 Generated Markdown files are saved under output/runs/<run-id>/article.md, so blogs with the same title cannot overwrite one another. Each run stores its images separately under output/images/<blog-slug>/<run-id>/.
 
-The Persistent runs panel lists recent SQLite-backed operations. Completed runs can be reopened. Interrupted, cancelled, and failed runs can be resumed from the latest successful LangGraph checkpoint. The database stores the plan, evidence, completed sections, metrics, logs, elapsed time, errors, and run status.
+The Persistent runs panel lists recent SQLite-backed operations. Completed runs can be reopened. The database stores the plan, evidence, completed sections, metrics, logs, elapsed time, errors, and run status.
 
 Cancellation is cooperative: it takes effect after the currently active external API request returns. Completed sections are not published as a final result for a cancelled job.
 
@@ -142,7 +137,7 @@ Persistence
 
 The default database is backend/data/blog_writer.sqlite3 (data/blog_writer.sqlite3 when running from backend). Its write-ahead log files are created beside it while the application is running. These files are excluded by .gitignore.
 
-LangGraph writes a state checkpoint after each graph step. A separate blog_runs table in the same database stores UI-oriented metadata and metrics. If the process stops while a job is marked as running, the next application process marks it as interrupted and enables Resume run.
+LangGraph writes a state checkpoint after each graph step. A separate blog_runs table in the same database stores UI-oriented metadata and metrics. If the process stops while a job is marked as running, the next application process marks it as interrupted.
 
 SQLite is appropriate for this local application and lightweight synchronous workloads. For a multi-server production deployment, migrate the checkpointer and run registry to PostgreSQL.
 
@@ -153,16 +148,9 @@ python -m pip check
 
 Troubleshooting
 
-streamlit: command not found
-
-Activate the virtual environment before starting the application:
-
-cd backend
-streamlit run bwa_frontend.py
-
 Missing LangGraph or LangChain modules
 
-Confirm that packages were installed into the same interpreter used to run Streamlit:
+Confirm that packages were installed into the same interpreter used to run the API:
 
 python -m pip install -r requirements.txt
 python -c "import langgraph, langchain_core, langchain_groq"

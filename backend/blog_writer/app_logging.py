@@ -10,7 +10,7 @@ LOGGER_NAME = "blog_writer"
 
 
 def configure_terminal_logging() -> None:
-    """Attach one stdout handler so app logs appear in the Streamlit terminal."""
+    """Attach one stdout handler so app logs appear in the backend terminal."""
     logger = logging.getLogger(LOGGER_NAME)
     logger.setLevel(logging.INFO)
     logger.propagate = False
