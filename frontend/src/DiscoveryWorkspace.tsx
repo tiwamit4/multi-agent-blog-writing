@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import StudioMark from "./StudioMark";
 import { cancelRun, getRun, listRuns, startDiscovery } from "./api";
 import type { DiscoveryIdea, RunSnapshot } from "./types";
 
@@ -92,6 +93,7 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
   }
   return <main className="app-shell">
     <aside className="sidebar">
+      <StudioMark />
       <label>Workspace<select value="Topic Discovery" onChange={event => onWorkspace(event.target.value)}><option>Blog Writer</option><option>Topic Discovery</option></select></label>
       <h2>Discover technical topics</h2>
       <label>Technology or domain<input value={seed} onChange={event => setSeed(event.target.value)} placeholder="e.g. AI agents, vLLM, platform engineering" /></label>

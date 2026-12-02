@@ -1,4 +1,4 @@
-"""Token, latency, and estimated Groq cost accounting for graph runs."""
+"""Token and latency accounting for graph runs."""
 
 from __future__ import annotations
 
@@ -9,9 +9,6 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
-
-
-from config import GROQ_INPUT_COST_PER_MILLION, GROQ_OUTPUT_COST_PER_MILLION
 
 
 def _token_usage(response: Any) -> dict[str, int]:
@@ -109,16 +106,11 @@ class UsageMetricsCallback(BaseCallbackHandler):
     def snapshot(self) -> dict[str, Any]:
         """Return a thread-safe metrics summary for UI display and persistence."""
         with self._lock:
-            estimated_cost = (
-                self._input_tokens * GROQ_INPUT_COST_PER_MILLION
-                + self._output_tokens * GROQ_OUTPUT_COST_PER_MILLION
-            ) / 1_000_000
             return {
                 "input_tokens": self._input_tokens,
                 "output_tokens": self._output_tokens,
                 "total_tokens": self._total_tokens,
                 "llm_calls": self._llm_calls,
-                "estimated_cost_usd": estimated_cost,
                 "node_calls": dict(self._node_calls),
                 "node_latency_seconds": dict(self._node_latency),
                 "active_nodes": sorted({node for _, node in self._runs.values()}),

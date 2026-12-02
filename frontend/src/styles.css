@@ -1,5 +1,5 @@
 
-:root { font-family: "Source Sans 3", "Source Sans Pro", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #31333f; background: #fff; --surface: #f0f2f6; --border: #d6d8de; --muted: #636773; --accent: #ff4b4b; }
+:root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #202d30; background: #fff; --surface: #f4f6f5; --border: #d4dcda; --muted: #556361; --accent: #126652; }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .discovery-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
@@ -11,22 +11,21 @@ th { background: var(--surface); }
 .opportunity button { margin-top: 1rem; }
 input[type="range"] { accent-color: var(--accent); padding: 0; }
 body { margin: 0; }
-body::before { content: ""; position: fixed; inset: 0 0 auto; height: 2px; background: var(--accent); z-index: 5; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { border: 1px solid var(--border); border-radius: 8px; background: #fff; padding: .55rem .85rem; cursor: pointer; }
 button:hover { border-color: var(--accent); color: var(--accent); }
 button:disabled { cursor: not-allowed; opacity: .5; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-button.primary:hover { background: #e53939; }
+button.primary:hover:not(:disabled) { background: #094c3e; }
 button:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .app-shell { display: grid; grid-template-columns: 320px minmax(0, 1fr); min-height: 100vh; }
-.sidebar { background: var(--surface); padding: 3.5rem 1.5rem 2rem; display: flex; flex-direction: column; gap: 1rem; }
+.sidebar { min-width: 0; background: var(--surface); border-right: 1px solid var(--border); padding: 2rem 1.5rem; display: flex; flex-direction: column; gap: 1rem; }
 .sidebar h2 { margin: 0 0 .5rem; font-size: 1.5rem; }
-h1 { font-size: 2.75rem; letter-spacing: -.04em; margin: 0 0 1.5rem; line-height: 1.2; }
-h2 { font-size: 1.6rem; margin: 0 0 1rem; letter-spacing: -.02em; }
+h1 { font-size: 2.25rem; margin: 0 0 1.5rem; line-height: 1.2; }
+h2 { font-size: 1.4rem; margin: 0 0 1rem; }
 h3 { font-size: 1.15rem; margin: 0 0 .75rem; }
 label { display: grid; gap: .45rem; font-size: .9rem; }
-input, textarea, select { width: 100%; border: 1px solid transparent; border-radius: 8px; padding: .65rem .8rem; background: var(--surface); }
+input, textarea, select { min-width: 0; width: 100%; border: 1px solid var(--border); border-radius: 5px; padding: .65rem .8rem; background: white; }
 .sidebar input, .sidebar textarea { background: #fff; }
 input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 textarea { resize: vertical; line-height: 1.5; }
@@ -48,7 +47,7 @@ summary { cursor: pointer; font-weight: 600; }
 .check-row { display: flex; flex-wrap: wrap; gap: 1.5rem; }
 .check-row label { display: flex; align-items: center; }
 input[type="checkbox"] { width: auto; accent-color: var(--accent); }
-.metrics-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1rem; }
+.metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1rem; }
 .metrics-grid strong { font-size: 1.75rem; font-weight: 500; }
 pre { background: var(--surface); border-radius: 8px; padding: 1rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: .9rem; }
 .notice { padding: 1rem; border-radius: 8px; }
@@ -82,6 +81,37 @@ pre { background: var(--surface); border-radius: 8px; padding: 1rem; overflow: a
 .article-preview blockquote { border-left: 3px solid var(--accent); margin-left: 0; padding-left: 1rem; color: var(--muted); }
 .article-preview table { display: block; overflow-x: auto; }
 a { color: #0068c9; }
+.studio-mark { display: flex; align-items: center; gap: .85rem; margin-bottom: 1rem; font-size: 1.25rem; font-weight: 700; }
+.paper-mark { display: inline-block; width: 23px; height: 28px; background: repeating-linear-gradient(0deg, transparent 0 5px, #fff 5px 7px) center / 12px 15px no-repeat, #126652; border-radius: 3px; box-shadow: -3px 3px white, -5px 5px #a35e30; margin-left: 5px; }
+.workspace-heading h1 { margin: 0; }
+.workspace-heading { border-bottom: 1px solid var(--border); padding-bottom: 1.2rem; }
+.workflow-track { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
+.workflow-track li { border-bottom: 3px solid var(--border); padding: .35rem 0 .85rem; color: var(--muted); font-size: .9rem; font-weight: 600; }
+.workflow-track li span { display: block; font: .75rem/1.8 monospace; }
+.workflow-track li[aria-current] { color: var(--accent); border-color: var(--accent); }
+.workflow-track li.finished { border-color: #8bbcad; }
+.brief-section { max-width: 50rem; padding: 1rem 0 2rem; }
+.topic-brief { display: grid; gap: 1rem; }
+.topic-brief textarea { min-height: 8rem; padding: 1rem; }
+.brief-actions { display: flex; align-items: end; justify-content: space-between; flex-wrap: wrap; gap: .75rem; }
+.new-brief summary { margin-bottom: .85rem; }
+.sidebar-group h3 { font-size: 1rem; }
+.history-item { background: white; }
+.metrics-grid { row-gap: 1.25rem; }
+.panel { border-top: 1px solid var(--border); }
+.article-preview { max-width: 74ch; }
+.section-editor textarea { font: .95rem/1.65 ui-monospace, Consolas, monospace; }
+.workspace, .sidebar { overflow-wrap: anywhere; }
 @media (max-width: 900px) { .app-shell { grid-template-columns: 260px minmax(0, 1fr); } .workspace { padding: 3rem 1.5rem; } .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .source-row { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .app-shell { grid-template-columns: 1fr; } .sidebar { padding-top: 2rem; } .workspace { padding: 2rem 1rem; } h1 { font-size: 2rem; } .panel header { align-items: flex-start; flex-wrap: wrap; } }
 @media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
+@media (max-width: 600px) {
+  .writer-shell { display: flex; flex-direction: column; }
+  .writer-shell > .sidebar { display: contents; }
+  .writer-shell .studio-mark, .writer-shell .sidebar > label, .writer-shell .new-brief { margin: 1rem 1rem 0; }
+  .writer-shell .sidebar-group, .writer-shell .run-meta { order: 2; margin: 0 1rem 1rem; }
+  .workflow-track { gap: .4rem; }
+  .workflow-track li { font-size: .8rem; }
+  .status-bar, .tabs { gap: .7rem; }
+  .tabs { flex-wrap: wrap; }
+}

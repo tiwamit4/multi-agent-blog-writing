@@ -16,7 +16,7 @@ Features
 - Supports cooperative cancellation with live per-agent progress.
 - Persists graph checkpoints, run state, metrics, logs, and status in SQLite.
 - Regenerates one selected section without rewriting the others.
-- Displays token usage, latency, LLM calls, and estimated Groq text cost.
+- Displays token usage, latency, and LLM calls.
 - Merges sections into a complete Markdown article.
 - Plans and generates up to three technical images with Gemini.
 - Displays the plan, evidence, Markdown preview, images, and execution logs.
@@ -51,9 +51,9 @@ Usage
 
 Use the Workspace selector in the React sidebar to switch between Blog Writer and Topic Discovery.
 
-Token and Cost Tuning
+Token Tuning
 
-Edit backend/config.py to choose models and tune generation. It contains sampling settings, timeout and retry defaults, estimated token prices, research limits, section count, and target words per section.
+Edit backend/config.py to choose models and tune generation. It contains sampling settings, timeout and retry defaults, research limits, section count, and target words per section.
 
 Discover topics:
 
@@ -101,8 +101,6 @@ Generated Markdown files are saved under output/runs/<run-id>/article.md, so blo
 The Persistent runs panel lists recent SQLite-backed operations. Completed runs can be reopened. The database stores the plan, evidence, completed sections, metrics, logs, elapsed time, errors, and run status.
 
 Cancellation is cooperative: it takes effect after the currently active external API request returns. Completed sections are not published as a final result for a cancelled job.
-
-The cost shown in the interface estimates Groq text inference only. It uses the documented pricing for qwen/qwen3.8-27b: $0.80 per million input tokens and $4.00 per million output tokens. Tavily and Gemini costs are excluded.
 
 Running the Backend Directly
 

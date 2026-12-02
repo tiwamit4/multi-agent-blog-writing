@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 import shutil
+import socket
 import subprocess
 import sys
 import time
@@ -25,6 +26,16 @@ def main() -> int:
         parser.error("ports must be between 1 and 65535")
     if args.api_port == args.frontend_port:
         parser.error("the two services need different ports")
+    unavailable = []
+    for service, port in (("API", args.api_port), ("Frontend", args.frontend_port)):
+        with socket.socket() as probe:
+            try:
+                probe.bind(("127.0.0.1", port))
+            except OSError as error:
+                unavailable.append(f"{service} port {port}: {error.strerror}")
+    if unavailable:
+        parser.exit(1, "\n".join(unavailable) + "\nNo services started. Stop the existing "
+                    "server or select other ports with --api-port and --frontend-port.\n")
     bun = shutil.which("bun")
     if not bun:
         parser.exit(1, "Bun was not found on PATH. Install Bun and reopen the terminal.\n")

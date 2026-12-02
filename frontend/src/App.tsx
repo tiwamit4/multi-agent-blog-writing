@@ -13,6 +13,7 @@ import {
 } from "./api";
 import DiscoveryWorkspace from "./DiscoveryWorkspace";
 import OutlineEditor from "./OutlineEditor";
+import StudioMark from "./StudioMark";
 import type { EvidenceItem, Plan, RunSnapshot, SectionDraft } from "./types";
 
 const terminalStatuses = new Set(["completed", "cancelled", "failed", "interrupted"]);
@@ -200,29 +201,28 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     setRunId(result.run_id);
   }
 
+  const brief = <form className="topic-brief" onSubmit={event => {
+    event.preventDefault();
+    if (!busy && !isActive) void performAction(startRun);
+  }}>
+    <label>Topic<textarea required value={topic} onChange={event => setTopic(event.target.value)}
+      rows={4} placeholder="What would you like to write about?" /></label>
+    <div className="brief-actions"><label>As-of date<input required value={asOf} type="date"
+      onChange={event => setAsOf(event.target.value)} /></label>
+      <button type="submit" className="primary" disabled={isActive || busy || !topic.trim()}>Gather evidence</button>
+    </div>
+  </form>;
+
   return (
-    <main className="app-shell">
+    <main className="app-shell writer-shell">
       <aside className="sidebar">
+        <StudioMark />
         <label>Workspace<select value={workspace} onChange={event => onWorkspace(event.target.value)}>
           <option>Blog Writer</option><option>Topic Discovery</option>
         </select></label>
-        <h2>Create a blog</h2>
-        <label>
-          Topic
-          <textarea
-            value={topic}
-            onChange={(event) => setTopic(event.target.value)}
-            rows={4}
-            placeholder="Enter a topic for your blog"
-          />
-        </label>
-        <label>
-          As-of date
-          <input value={asOf} type="date" onChange={(event) => setAsOf(event.target.value)} />
-        </label>
-        <button className="primary" disabled={isActive || busy} onClick={() => void performAction(startRun)}>
-          1. Gather evidence
-        </button>
+        {runId && <details className="new-brief" open={Boolean(handoff.version) || undefined}>
+          <summary>Create a blog</summary>{brief}
+        </details>}
         <div className="sidebar-group">
           <h3>Past blogs</h3>
           {savedRuns.some(item => item.current_state.final) ? savedRuns.filter(item => item.current_state.final).map(item => (
@@ -255,7 +255,16 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
       </aside>
 
       <section className="workspace">
-        <h1>Blog Writing Agent</h1>
+        <header className="workspace-heading"><h1>Blog Writing Agent</h1></header>
+        <ol className="workflow-track" aria-label="Writing progress">
+          {["Evidence", "Outline", "Sections", "Article"].map((label, index) => {
+            const phase = run?.phase;
+            const stage = phase === "finalizing" ? 3 : phase === "writing" || phase === "section_regeneration" ? 2 : phase === "planning" ? 1 : 0;
+            return <li key={label} aria-current={stage === index ? "step" : undefined}
+              className={index < stage ? "finished" : undefined}><span>{String(index + 1).padStart(2, "0")}</span>{label}</li>;
+          })}
+        </ol>
+        {!runId && <section className="brief-section"><h2>Create a blog</h2>{brief}</section>}
         {(error || pollError || run?.error) && (
           <div role="alert" className="notice error">{error || pollError || run?.error}</div>
         )}
@@ -275,8 +284,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           </div>
         </div>}
 
-        {!run && <p className="empty-state">Enter a topic in the sidebar and select ?1. Gather evidence? to begin.</p>}
-        {isActive && <div className="notice running" role="status"><span className="spinner" /> Running {run?.phase}?
+        {isActive && <div className="notice running" role="status"><span className="spinner" /> {run ? `Running ${run.phase.replaceAll("_", " ")}` : "Loading run"}
           <button disabled={busy} onClick={() => void performAction(async () => { setRun(await cancelRun(runId)); })}>Cancel run</button>
         </div>}
 
@@ -366,8 +374,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
         )}
 
         {run && <section className="panel"><h2>Usage and performance</h2><div className="metrics-grid">
-          {[ ["Input tokens", Number(run.metrics.input_tokens ?? 0).toLocaleString()], ["Output tokens", Number(run.metrics.output_tokens ?? 0).toLocaleString()], ["LLM calls", String(run.metrics.llm_calls ?? 0)], ["Elapsed", `${run.elapsed_seconds.toFixed(1)}s`], ["Est. Groq cost", `$${Number(run.metrics.estimated_cost_usd ?? 0).toFixed(5)}`] ].map(([label, value]) => <div key={label}><span className="label">{label}</span><strong>{value}</strong></div>)}
-        </div><p className="caption">Metrics for this phase. Text cost estimate excludes research and image generation.</p></section>}
+          {[ ["Input tokens", Number(run.metrics.input_tokens ?? 0).toLocaleString()], ["Output tokens", Number(run.metrics.output_tokens ?? 0).toLocaleString()], ["LLM calls", String(run.metrics.llm_calls ?? 0)], ["Elapsed", `${run.elapsed_seconds.toFixed(1)}s`] ].map(([label, value]) => <div key={label}><span className="label">{label}</span><strong>{value}</strong></div>)}
+        </div><p className="caption">Metrics for this phase.</p></section>}
 
         {finalMarkdown && (
           <section className="panel">
