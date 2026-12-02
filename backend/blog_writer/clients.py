@@ -5,6 +5,8 @@ import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 
+import config
+
 load_dotenv()
 
 REQUIRED_API_KEYS = ("GROQ_API_KEY", "TAVILY_API_KEY", "GOOGLE_API_KEY")
@@ -23,15 +25,15 @@ def validate_api_keys() -> None:
 
 validate_api_keys()
 
-GROQ_MODEL = "qwen/qwen3.8-27b"
-GROQ_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", "60"))
-GROQ_MAX_RETRIES = int(os.getenv("GROQ_MAX_RETRIES", "3"))
+GROQ_MODEL = config.GROQ_MODEL
+GROQ_TIMEOUT_SECONDS = float(os.getenv("GROQ_TIMEOUT_SECONDS", config.DEFAULT_GROQ_TIMEOUT_SECONDS))
+GROQ_MAX_RETRIES = int(os.getenv("GROQ_MAX_RETRIES", config.DEFAULT_GROQ_MAX_RETRIES))
 
 llm = ChatGroq(
     model=GROQ_MODEL,
-    temperature=0.6,
-    reasoning_effort="default",
-    model_kwargs={"top_p": 0.95},
+    temperature=config.GROQ_TEMPERATURE,
+    reasoning_effort=config.GROQ_REASONING_EFFORT,
+    model_kwargs={"top_p": config.GROQ_TOP_P},
     timeout=GROQ_TIMEOUT_SECONDS,
     max_retries=GROQ_MAX_RETRIES,
 )

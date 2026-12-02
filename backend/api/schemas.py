@@ -8,6 +8,7 @@ from typing import Annotated, Any
 from pydantic import BaseModel, Field, StringConstraints
 
 from blog_writer.models import EvidenceItem, Plan
+from config import TASK_MIN_TARGET_WORDS, TASK_MAX_TARGET_WORDS
 
 
 class StartEvidenceRequest(BaseModel):
@@ -71,6 +72,7 @@ class RunSnapshotResponse(BaseModel):
     """Serialized view of a live or persisted graph run."""
 
     run_id: str
+    target_word_range: tuple[int, int] = (TASK_MIN_TARGET_WORDS, TASK_MAX_TARGET_WORDS)
     phase: str
     status: str
     elapsed_seconds: float = 0.0

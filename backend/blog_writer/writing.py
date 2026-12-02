@@ -1,22 +1,19 @@
 """Planning, section writing, citation validation, and markdown merging nodes."""
 
-import json
 import re
 
-from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, SystemMessage
-from pydantic import ValidationError
 from langgraph.types import Send
 
-from . import config
+import config
 from .clients import llm
 from .models import EvidenceItem, Plan, State, Task
-from .prompt import ORCHESTRATOR_SYSTEM_PROMPT, PLAN_RETRY_PROMPT, WORKER_SYSTEM_PROMPT
+from .prompt import ORCHESTRATOR_SYSTEM_PROMPT, WORKER_SYSTEM_PROMPT
+from .structured import invoke_structured
 
 
 def orchestrator_node(state: State) -> dict:
     """Create a structured outline from the topic, route mode, and evidence."""
-    planner = llm.with_structured_output(Plan, method="json_schema", strict=True)
     mode = state.get("mode", "closed_book")
     evidence = state.get("evidence", [])
     forced_kind = "news_roundup" if mode == "open_book" else None
@@ -34,14 +31,7 @@ def orchestrator_node(state: State) -> dict:
                 )
             ),
     ]
-    try:
-        plan = planner.invoke(messages)
-    except (OutputParserException, ValidationError):
-        messages.append(HumanMessage(content=PLAN_RETRY_PROMPT + json.dumps(Plan.model_json_schema())))
-        try:
-            plan = planner.invoke(messages)
-        except (OutputParserException, ValidationError) as error:
-            raise ValueError("The planner returned an invalid outline twice. Retry outline generation.") from error
+    plan = invoke_structured(llm, Plan, messages)
     if forced_kind:
         plan.blog_kind = "news_roundup"
 

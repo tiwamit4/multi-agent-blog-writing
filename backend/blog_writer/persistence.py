@@ -13,7 +13,7 @@ from uuid import uuid4
 from langgraph.checkpoint.sqlite import SqliteSaver
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 
-from . import config
+import config
 from .models import EvidenceItem, Plan
 
 

@@ -53,7 +53,7 @@ Use the Workspace selector in the React sidebar to switch between Blog Writer an
 
 Token and Cost Tuning
 
-Edit backend/blog_writer/config.py to reduce or increase token usage. The most useful knobs are query count, search results per query, prompt snippet length, evidence count per section, section count, and target words per section.
+Edit backend/config.py to choose models and tune generation. It contains sampling settings, timeout and retry defaults, estimated token prices, research limits, section count, and target words per section.
 
 Discover topics:
 

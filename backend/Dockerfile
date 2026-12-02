@@ -31,6 +31,7 @@ RUN groupadd --system --gid 10001 app \
 
 COPY --from=builder /opt/venv /opt/venv
 COPY --chown=app:app api/ ./api/
+COPY --chown=app:app config.py ./
 COPY --chown=app:app blog_writer/ ./blog_writer/
 
 USER app

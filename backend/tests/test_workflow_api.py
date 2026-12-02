@@ -1,0 +1,48 @@
+"""HTTP workflow checks with isolated persistence and offline graph execution."""
+
+from unittest.mock import Mock
+
+from fastapi.testclient import TestClient
+
+from api import main
+from blog_writer.persistence import RunStore
+
+
+def test_review_lifecycle_over_http(tmp_path, monkeypatch, sample_plan):
+    store = RunStore(tmp_path / "registry.sqlite3")
+    monkeypatch.setattr(main, "run_store", store)
+    monkeypatch.setattr(main, "ACTIVE_JOBS", {})
+    monkeypatch.setattr(main, "RUNS_ROOT", tmp_path / "runs")
+    monkeypatch.setattr(main, "IMAGES_ROOT", tmp_path / "images")
+
+    def complete(graph, state, phase):
+        store.create_run(run_id=phase, checkpoint_thread_id=phase, phase=phase, state=state)
+        store.update_run(run_id=phase, status="completed", state=state, metrics={},
+                         node_counts={}, logs=[], elapsed_seconds=1, error=None)
+        return {"run_id": phase, "phase": phase, "status": "completed"}
+
+    monkeypatch.setattr(main, "_start_phase", complete)
+    client = TestClient(main.app)
+    assert client.get("/health").json() == {"status": "ok"}
+    sections = [{"task_id": t.id, "markdown": t.title} for t in sample_plan.tasks]
+    steps = [
+        ("/runs/evidence", {"topic": "Test topic"}, "evidence"),
+        ("/runs/evidence/approve-sources", {"evidence": []}, "planning"),
+        ("/runs/planning/approve-outline", {"plan": sample_plan.model_dump()}, "writing"),
+        ("/runs/writing/regenerate-section", {"target_task_id": 1, "sections": sections}, "section_regeneration"),
+        ("/runs/section_regeneration/approve-sections", {"sections": sections}, "finalizing"),
+    ]
+    for path, payload, phase in steps:
+        response = client.post(path, json=payload)
+        assert response.status_code == 200, response.text
+        assert response.json()["phase"] == phase
+        assert client.get(f"/runs/{phase}").json()["status"] == "completed"
+    assert len(client.get("/runs").json()) == len(steps)
+    assert client.delete("/runs/finalizing/blog").json()["deleted_runs"] == len(steps)
+    assert client.get("/runs").json() == []
+
+    job = Mock()
+    job.snapshot.return_value = {"id": "active", "phase": "writing", "status": "cancelling"}
+    main.ACTIVE_JOBS["active"] = job
+    assert client.post("/runs/active/cancel").json()["status"] == "cancelling"
+    job.cancel.assert_called_once()

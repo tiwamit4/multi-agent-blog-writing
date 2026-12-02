@@ -26,7 +26,7 @@ def test_planner_retries_schema_failure_once(monkeypatch, sample_state, recover)
     if recover:
         assert orchestrator_node(sample_state)["plan"] is sample_state["plan"]
     else:
-        with pytest.raises(ValueError, match="invalid outline twice"):
+        with pytest.raises(ValueError, match="Plan: invalid structured output twice"):
             orchestrator_node(sample_state)
     assert invoke.call_count == 2
     assert '"blog_title"' in invoke.call_args.args[0][-1].content

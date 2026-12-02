@@ -6,7 +6,7 @@ from datetime import date
 from typing import Any
 from uuid import uuid4
 
-from . import config
+import config
 from .models import EvidenceItem, Plan
 
 

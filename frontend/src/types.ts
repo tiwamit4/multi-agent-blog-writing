@@ -66,6 +66,7 @@ export type DiscoveryIdea = {
 };
 
 export type RunSnapshot = {
+  target_word_range: [number, number];
   run_id: string;
   phase: string;
   status: string;

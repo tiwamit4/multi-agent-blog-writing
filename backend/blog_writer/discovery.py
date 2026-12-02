@@ -12,8 +12,9 @@ from urllib.parse import urlparse
 from langchain_core.messages import HumanMessage, SystemMessage
 from pydantic import BaseModel, Field, field_validator
 
-from . import config
+import config
 from .clients import llm
+from .structured import invoke_structured
 from .prompt import GAP_ANALYST_SYSTEM_PROMPT
 from .research import RESEARCH_WORKERS, _iso_to_date, _tavily_search
 
@@ -154,10 +155,7 @@ def gap_analyst_node(state: DiscoveryState) -> dict:
         }
         for item in raw_results[: config.DISCOVERY_PROMPT_RESULT_LIMIT]
     ]
-    analyst = llm.with_structured_output(
-        DiscoveryIdeaSet, method="json_schema", strict=True
-    )
-    report = analyst.invoke(
+    report = invoke_structured(llm, DiscoveryIdeaSet,
         [
             SystemMessage(content=GAP_ANALYST_SYSTEM_PROMPT),
             HumanMessage(

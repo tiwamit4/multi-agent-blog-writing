@@ -13,8 +13,9 @@ from urllib.parse import urlparse
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from . import config
+import config
 from .clients import llm
+from .structured import invoke_structured
 from .models import EvidenceItem, EvidencePack, State
 from .prompt import RESEARCH_SYSTEM_PROMPT
 
@@ -217,11 +218,8 @@ def research_node(state: State) -> dict:
         }
         for item in raw[: config.RESEARCH_PROMPT_RESULT_LIMIT]
     ]
-    extractor = llm.with_structured_output(
-        EvidencePack, method="json_schema", strict=True
-    )
     try:
-        pack = extractor.invoke(
+        pack = invoke_structured(llm, EvidencePack,
             [
                 SystemMessage(content=RESEARCH_SYSTEM_PROMPT),
                 HumanMessage(

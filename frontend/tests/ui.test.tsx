@@ -20,7 +20,7 @@ test("discovery results show ranked ideas, grounded sources and blog handoff", (
     why_trending: "Recent releases", score: 88, freshness_score: 90, evidence_score: 85, gap_strength: 80,
     evidence_count: 1, evidence: [{ title: "Primary source", url: "https://example.com/source" }] };
   const run: RunSnapshot = { run_id: "discovery-1", phase: "discovery", status: "completed", elapsed_seconds: 1,
-    current_state: { ranked_ideas: [idea], as_of: "2026-10-12" }, metrics: {}, logs: [], node_counts: {} };
+    target_word_range: [120, 300], current_state: { ranked_ideas: [idea], as_of: "2026-10-12" }, metrics: {}, logs: [], node_counts: {} };
   const html = renderToStaticMarkup(<DiscoveryResults run={run} onWrite={() => {}} />);
   expect(html).toContain("Durable agents");
   expect(html).toContain("https://example.com/source");
@@ -35,12 +35,19 @@ test("outline review renders editable plan fields and section options", () => {
     tasks: [{ id: 1, title: "Getting started", goal: "Explain setup", bullets: ["Install", "Run"],
       target_words: 300, tags: ["setup"], requires_research: true, requires_citations: false, requires_code: true }]
   };
-  const html = renderToStaticMarkup(<OutlineEditor value={JSON.stringify(plan)} onChange={() => {}} />);
+  const renderEditor = () => renderToStaticMarkup(<OutlineEditor value={JSON.stringify(plan)} wordRange={[120, 300]} onChange={() => {}} />);
+  const html = renderEditor();
   expect(html).toContain("A safe &lt;outline&gt;");
   expect(html).toContain('value="300"');
   expect(html).toContain("Getting started");
   expect(html).toContain("Citations");
   expect(html).not.toContain("code-editor");
+  expect(html).toContain('min="120"');
+  expect(html).toContain('max="300"');
+  for (const words of [98, 99, 100, 301]) {
+    plan.tasks[0].target_words = words;
+    expect(renderEditor()).toContain("Section 1: enter a whole number from 120 to 300.");
+  }
 });
 
 test("article preview renders Markdown and serves local images through the run API", () => {

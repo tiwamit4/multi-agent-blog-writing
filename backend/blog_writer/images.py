@@ -8,7 +8,10 @@ from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from config import GEMINI_IMAGE_MODEL
+
 from .clients import llm
+from .structured import invoke_structured
 from .models import GlobalImagePlan, State
 from .paths import (
     atomic_write_bytes,
@@ -60,16 +63,13 @@ def validate_image_plan(merged_markdown: str, image_plan: GlobalImagePlan) -> No
 
 def decide_images(state: State) -> dict:
     """Ask whether images are useful and return placeholder-enhanced markdown."""
-    planner = llm.with_structured_output(
-        GlobalImagePlan, method="json_schema", strict=True
-    )
     merged_md = state["merged_md"]
     plan = state["plan"]
     if plan is None:
         raise ValueError("Cannot plan images without an approved blog plan.")
 
     try:
-        image_plan = planner.invoke(
+        image_plan = invoke_structured(llm, GlobalImagePlan,
             [
                 SystemMessage(content=DECIDE_IMAGES_SYSTEM_PROMPT),
                 HumanMessage(
@@ -129,7 +129,7 @@ def _gemini_generate_image_bytes(
         f"{IMAGE_GENERATION_SUFFIX}"
     )
     response = client.models.generate_content(
-        model="gemini-2.5-flash-image",
+        model=GEMINI_IMAGE_MODEL,
         contents=generation_prompt,
         config=types.GenerateContentConfig(
             response_modalities=["IMAGE"],

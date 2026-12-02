@@ -1,6 +1,8 @@
 import type { Plan, Task } from "./types";
 
-export default function OutlineEditor({ value, onChange }: { value: string; onChange: (value: string) => void }) {
+export default function OutlineEditor({ value, onChange, wordRange: [min, max] }: {
+  value: string; onChange: (value: string) => void; wordRange: [number, number];
+}) {
   if (!value) return null;
   const plan = JSON.parse(value) as Plan;
   function update(patch: Partial<Plan>) { onChange(JSON.stringify({ ...plan, ...patch }, null, 2)); }
@@ -24,7 +26,12 @@ export default function OutlineEditor({ value, onChange }: { value: string; onCh
       <label>Goal<input value={task.goal} onChange={event => updateTask(index, { goal: event.target.value })} /></label>
       <label>Key points (one per line)<textarea value={task.bullets.join("\n")} onChange={event => updateTask(index, { bullets: event.target.value.split("\n") })} /></label>
       <div className="form-columns">
-        <label>Target words<input type="number" min={1} value={task.target_words} onChange={event => updateTask(index, { target_words: Number(event.target.value) })} /></label>
+        <label>Target words ({min}–{max})
+          <input type="number" required min={min} max={max} step={1} value={task.target_words || ""}
+            onChange={event => updateTask(index, { target_words: Number(event.target.value) })} />
+          {(!Number.isInteger(task.target_words) || task.target_words < min || task.target_words > max) &&
+            <span>Section {index + 1}: enter a whole number from {min} to {max}.</span>}
+        </label>
         <label>Tags (comma separated)<input value={task.tags.join(",")} onChange={event => updateTask(index, { tags: event.target.value.split(",") })} /></label>
       </div>
       <div className="check-row">

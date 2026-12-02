@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 from pydantic import ValidationError
 
-from blog_writer import config
+import config
 from blog_writer.models import Plan, RouterDecision, Task
 
 

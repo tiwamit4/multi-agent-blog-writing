@@ -2,18 +2,16 @@
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from . import config
+import config
 from .clients import llm
+from .structured import invoke_structured
 from .models import RouterDecision, State
 from .prompt import ROUTER_SYSTEM_PROMPT
 
 
 def router_node(state: State) -> dict:
     """Classify the topic and produce bounded search settings for research."""
-    decider = llm.with_structured_output(
-        RouterDecision, method="json_schema", strict=True
-    )
-    decision = decider.invoke(
+    decision = invoke_structured(llm, RouterDecision,
         [
             SystemMessage(content=ROUTER_SYSTEM_PROMPT),
             HumanMessage(content=f"Topic: {state['topic']}\nAs-of date: {state['as_of']}"),

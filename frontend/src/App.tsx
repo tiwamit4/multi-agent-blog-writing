@@ -326,10 +326,12 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
             <header>
               <h2>Human Outline Review</h2>
             </header>
-            <OutlineEditor value={planJson} onChange={setPlanJson} />
-            <button className="primary" disabled={busy || isActive} onClick={() => void performAction(approveOutlineStep)}>
-              3. Write section drafts
-            </button>
+            <form onSubmit={event => { event.preventDefault(); void performAction(approveOutlineStep); }}>
+              <OutlineEditor value={planJson} onChange={setPlanJson} wordRange={run.target_word_range} />
+              <button type="submit" className="primary" disabled={!planJson || busy || isActive}>
+                3. Write section drafts
+              </button>
+            </form>
           </section>
         )}
 

@@ -1,6 +1,6 @@
 """Central prompt definitions for the blog-writing agents."""
 
-from . import config
+import config
 
 RESEARCH_SYSTEM_PROMPT = """You are a research selector.
 
@@ -53,9 +53,7 @@ positive integer id, a section title, goal, bullets, and target_words. Tags
 belong on tasks, not at the top level.
 """
 
-PLAN_RETRY_PROMPT = """The previous outline did not validate. Generate the complete
-outline again for the original topic and evidence, following this JSON schema:
-"""
+STRUCTURED_RETRY_PROMPT = "Return one JSON object matching this schema, without a wrapper:\n"
 
 
 WORKER_SYSTEM_PROMPT = """You are a senior technical writer and developer advocate.

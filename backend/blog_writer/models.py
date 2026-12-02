@@ -7,7 +7,7 @@ from typing import Annotated, List, Literal, Optional, TypedDict
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from . import config
+import config
 
 
 class Task(BaseModel):

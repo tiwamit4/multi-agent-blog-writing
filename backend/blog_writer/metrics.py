@@ -11,8 +11,7 @@ from uuid import UUID
 from langchain_core.callbacks import BaseCallbackHandler
 
 
-GROQ_INPUT_COST_PER_MILLION = 0.80
-GROQ_OUTPUT_COST_PER_MILLION = 4.00
+from config import GROQ_INPUT_COST_PER_MILLION, GROQ_OUTPUT_COST_PER_MILLION
 
 
 def _token_usage(response: Any) -> dict[str, int]:

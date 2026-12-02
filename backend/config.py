@@ -1,4 +1,18 @@
-"""Central tuning knobs for cost, token usage, and generation size."""
+"""Backend defaults for models, cost estimates, research, and generation size."""
+
+# Text and image generation. Keep credentials in backend/.env.
+#GROQ_MODEL = "qwen/qwen3.8-27b"
+GROQ_MODEL = "openai/gpt-oss-20b"
+GEMINI_IMAGE_MODEL = "gemini-2.5-flash-image"
+GROQ_TEMPERATURE = 0.6
+GROQ_TOP_P = 0.95
+GROQ_REASONING_EFFORT = "medium"
+DEFAULT_GROQ_TIMEOUT_SECONDS = 60.0
+DEFAULT_GROQ_MAX_RETRIES = 3
+
+# Estimated USD per million tokens; review these when changing the text model.
+GROQ_INPUT_COST_PER_MILLION = 0.80
+GROQ_OUTPUT_COST_PER_MILLION = 4.00
 
 # Routing and research search limits.
 ROUTER_QUERY_MIN = 3

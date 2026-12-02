@@ -45,6 +45,7 @@ Router ---- closed book -------------------+
 frontend/           Bun server and React/TypeScript UI
 backend/            Python API, agents, and tests
   api/              FastAPI endpoints
+  config.py         Model names, sampling, cost estimates, and workflow limits
   blog_writer/      Shared workflow and integrations
   .env              API keys (local only)
   data/             SQLite database
