@@ -1,15 +1,35 @@
 from __future__ import annotations
 
 import pytest
+from unittest.mock import Mock
+from langchain_core.exceptions import OutputParserException
 
 from blog_writer.models import EvidenceItem
 from blog_writer.writing import (
     _select_relevant_evidence,
     _strip_invalid_citation_urls,
     _validate_citation_urls,
+    orchestrator_node,
     regenerate_worker_node,
     worker_payload,
 )
+
+
+@pytest.mark.parametrize("recover", [True, False])
+def test_planner_retries_schema_failure_once(monkeypatch, sample_state, recover):
+    invalid = OutputParserException("Plan missing blog_title, audience, tone, tasks")
+    client = Mock()
+    invoke = client.with_structured_output.return_value.invoke
+    invoke.side_effect = [invalid, sample_state["plan"] if recover else invalid]
+    monkeypatch.setattr("blog_writer.writing.llm", client)
+
+    if recover:
+        assert orchestrator_node(sample_state)["plan"] is sample_state["plan"]
+    else:
+        with pytest.raises(ValueError, match="invalid outline twice"):
+            orchestrator_node(sample_state)
+    assert invoke.call_count == 2
+    assert '"blog_title"' in invoke.call_args.args[0][-1].content
 
 
 def test_worker_payload_selects_relevant_evidence_and_keeps_snippet(sample_state) -> None:

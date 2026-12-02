@@ -8,6 +8,8 @@ import subprocess
 import sys
 import time
 
+from dotenv import dotenv_values
+
 
 ROOT = Path(__file__).resolve().parent
 
@@ -15,8 +17,9 @@ ROOT = Path(__file__).resolve().parent
 def main() -> int:
     """Run both services until interrupted or either server exits."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--api-port", type=int, default=8000)
-    parser.add_argument("--frontend-port", type=int, default=5173)
+    settings = dotenv_values(ROOT / ".env")
+    parser.add_argument("--api-port", type=int, default=os.getenv("API_PORT", settings.get("API_PORT") or "8000"))
+    parser.add_argument("--frontend-port", type=int, default=os.getenv("FRONTEND_PORT", settings.get("FRONTEND_PORT") or "5173"))
     args = parser.parse_args()
     if not all(1 <= port <= 65535 for port in (args.api_port, args.frontend_port)):
         parser.error("ports must be between 1 and 65535")

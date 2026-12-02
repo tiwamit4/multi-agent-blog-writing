@@ -47,7 +47,14 @@ Grounding:
   - No tutorial content unless requested
   - If evidence is weak, plan should explicitly reflect that; do not invent events.
 
-Output must match Plan schema.
+Return the outline object itself, not a "plan" wrapper. Its required keys are
+blog_title (not title), audience, tone, and tasks. Give every task a unique
+positive integer id, a section title, goal, bullets, and target_words. Tags
+belong on tasks, not at the top level.
+"""
+
+PLAN_RETRY_PROMPT = """The previous outline did not validate. Generate the complete
+outline again for the original topic and evidence, following this JSON schema:
 """
 
 

@@ -70,6 +70,18 @@ source .venv/bin/activate
 
 ## Environment Variables
 
+The root `.env` configures local ports for `python main.py` and Docker Compose.
+On a fresh checkout, copy `.env.example` to `.env`:
+
+```dotenv
+API_PORT=8000
+FRONTEND_PORT=5173
+```
+
+Open the frontend on `FRONTEND_PORT`. With `main.py`, Bun forwards browser
+requests from `/api/*` to FastAPI on `API_PORT`; you only set that port once.
+Restart the launcher after changing either value. Keep credentials out of this file.
+
 Create `backend/.env` with your API keys:
 
 ```dotenv
@@ -159,7 +171,7 @@ In the Bun sidebar, use **Past blogs** to delete a finished article or
 **Persistent runs** to delete a completed or failed run. Both ask for confirmation.
 Open a finished blog to see the rendered article and its images. **Download ZIP**
 includes the Markdown and generated images with working relative image paths.
-Set `API_BASE_URL` in `frontend/.env` to change the backend URL.
+Only when starting Bun separately, set `API_BASE_URL` in `frontend/.env` to change the backend URL.
 After installing Bun on Windows, reopen PowerShell so `bun` is available on PATH.
 
 To verify a reproducible frontend build:

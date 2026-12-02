@@ -1,14 +1,17 @@
 """Planning, section writing, citation validation, and markdown merging nodes."""
 
+import json
 import re
 
+from langchain_core.exceptions import OutputParserException
 from langchain_core.messages import HumanMessage, SystemMessage
+from pydantic import ValidationError
 from langgraph.types import Send
 
 from . import config
 from .clients import llm
 from .models import EvidenceItem, Plan, State, Task
-from .prompt import ORCHESTRATOR_SYSTEM_PROMPT, WORKER_SYSTEM_PROMPT
+from .prompt import ORCHESTRATOR_SYSTEM_PROMPT, PLAN_RETRY_PROMPT, WORKER_SYSTEM_PROMPT
 
 
 def orchestrator_node(state: State) -> dict:
@@ -18,8 +21,7 @@ def orchestrator_node(state: State) -> dict:
     evidence = state.get("evidence", [])
     forced_kind = "news_roundup" if mode == "open_book" else None
 
-    plan = planner.invoke(
-        [
+    messages = [
             SystemMessage(content=ORCHESTRATOR_SYSTEM_PROMPT),
             HumanMessage(
                 content=(
@@ -31,8 +33,15 @@ def orchestrator_node(state: State) -> dict:
                     f"{[item.model_dump() for item in evidence][: config.ORCHESTRATOR_EVIDENCE_LIMIT]}"
                 )
             ),
-        ]
-    )
+    ]
+    try:
+        plan = planner.invoke(messages)
+    except (OutputParserException, ValidationError):
+        messages.append(HumanMessage(content=PLAN_RETRY_PROMPT + json.dumps(Plan.model_json_schema())))
+        try:
+            plan = planner.invoke(messages)
+        except (OutputParserException, ValidationError) as error:
+            raise ValueError("The planner returned an invalid outline twice. Retry outline generation.") from error
     if forced_kind:
         plan.blog_kind = "news_roundup"
 
