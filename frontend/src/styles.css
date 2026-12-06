@@ -97,6 +97,13 @@ a { color: #0068c9; }
 .new-brief summary { margin-bottom: .85rem; }
 .sidebar-group h3 { font-size: 1rem; }
 .history-item { background: white; }
+.run-group { border-bottom: 1px solid var(--border); padding: .55rem 0; }
+.run-group summary { padding: .35rem 0; line-height: 1.4; }
+.phase-list { display: grid; gap: .25rem; margin: .5rem 0 .25rem .7rem; }
+.phase-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem; text-align: left; text-transform: capitalize; }
+.phase-row small { color: var(--muted); }
+.phase-row[aria-current="true"] { border-color: var(--accent); font-weight: 600; }
+.phase-list .delete-button { justify-self: start; margin-top: .25rem; }
 .metrics-grid { row-gap: 1.25rem; }
 .panel { border-top: 1px solid var(--border); }
 .article-preview { max-width: 74ch; }

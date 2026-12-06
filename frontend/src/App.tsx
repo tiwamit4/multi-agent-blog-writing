@@ -18,6 +18,17 @@ import type { EvidenceItem, Plan, RunSnapshot, SectionDraft } from "./types";
 
 const terminalStatuses = new Set(["completed", "cancelled", "failed", "interrupted"]);
 
+export function groupBlogRuns(runs: RunSnapshot[]) {
+  const groups = new Map<string, RunSnapshot[]>();
+  for (const run of runs) {
+    const id = run.current_state.blog_id || run.run_id;
+    const group = groups.get(id);
+    if (group) group.push(run);
+    else groups.set(id, [run]);
+  }
+  return groups;
+}
+
 function today() {
   return new Date().toISOString().slice(0, 10);
 }
@@ -236,14 +247,23 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           <h3>Persistent runs</h3>
           <button disabled={busy} onClick={() => void refreshHistory()}>Refresh runs</button>
           {historyError && <p role="alert" className="caption">{historyError}</p>}
-          {savedRuns.map(item => <div className="saved-blog-row" key={item.run_id}>
-            <button className="history-item" disabled={isActive || busy} onClick={() => openRun(item)}>
-              {item.current_state.topic ?? item.run_id.slice(0, 8)}<small>{item.phase} · {item.status}</small>
-            </button>
-            {terminalStatuses.has(item.status) && <button className="delete-button" type="button"
-              aria-label={`Delete ${item.status} run for ${item.current_state.topic ?? item.run_id.slice(0, 8)}`}
-              disabled={isActive || busy} onClick={() => void removeBlog(item)}>Delete</button>}
-          </div>)}
+          {Array.from(groupBlogRuns(savedRuns), ([id, runs]) => {
+            const latest = runs[0];
+            const title = latest.current_state.topic || id.slice(0, 8);
+            return <details key={id} className="run-group" open={runs.some(item => item.run_id === runId) || undefined}>
+              <summary>{title}</summary>
+              <div className="phase-list">
+                {runs.slice().reverse().map(item => <button key={item.run_id}
+                  className="phase-row" aria-current={item.run_id === runId || undefined}
+                  disabled={isActive || busy} onClick={() => openRun(item)}>
+                  <span>{item.phase.replaceAll("_", " ")}</span><small>{item.status}</small>
+                </button>)}
+                {runs.every(item => terminalStatuses.has(item.status)) &&
+                  <button className="delete-button" disabled={busy || isActive}
+                    aria-label={`Delete blog: ${title}`} onClick={() => void removeBlog(latest)}>Delete blog</button>}
+              </div>
+            </details>;
+          })}
           {!savedRuns.length && !historyError && <p className="caption">No saved runs yet.</p>}
         </div>
         {runId && (

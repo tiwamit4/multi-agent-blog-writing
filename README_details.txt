@@ -63,7 +63,7 @@ Discover topics:
 4. Click Discover and rank topics.
 5. Compare overall, freshness, evidence, and content-gap scores.
 6. Inspect the grounded source links for each idea.
-7. Click Write this topic to transfer the title, angle, and gap into the blog writer.
+7. Click Write this topic to transfer the 4-5 word title into the blog writer.
 
 Discovery uses two recent-news searches and three broader technical searches. The gap analyst can only attach URLs returned by those searches. Final ranking is deterministic:
 

@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import pytest
+from pydantic import ValidationError
+
 from blog_writer import discovery
 from blog_writer.discovery import DiscoveryIdea
 
@@ -32,6 +35,12 @@ def idea(title: str, urls: list[str], gap_score: int = 4) -> DiscoveryIdea:
     )
 
 
+@pytest.mark.parametrize("title", ["Testing agent workflows", "Testing durable agent workflows at scale"])
+def test_discovery_rejects_out_of_range_titles(title):
+    with pytest.raises(ValidationError, match="4 or 5 words"):
+        idea(title, ["https://one.example", "https://two.example"])
+
+
 def test_ground_ideas_rejects_unknown_urls_and_duplicate_titles() -> None:
     raw = [
         result("https://one.example/source", "2026-06-20"),
@@ -39,7 +48,7 @@ def test_ground_ideas_rejects_unknown_urls_and_duplicate_titles() -> None:
     ]
     ideas = [
         idea(
-            "Grounded idea",
+            "Grounding Agent Workflow Decisions",
             [
                 "https://one.example/source",
                 "https://two.example/source",
@@ -47,11 +56,11 @@ def test_ground_ideas_rejects_unknown_urls_and_duplicate_titles() -> None:
             ],
         ),
         idea(
-            "Grounded idea",
+            "Grounding Agent Workflow Decisions",
             ["https://one.example/source", "https://two.example/source"],
         ),
         idea(
-            "Insufficient evidence",
+            "Unverified Agent Recovery Patterns",
             ["https://one.example/source", "https://invented.invalid/source"],
         ),
     ]
@@ -74,11 +83,11 @@ def test_rank_ideas_prefers_fresh_diverse_evidence() -> None:
     ]
     candidates = [
         idea(
-            "Fresh opportunity",
+            "Fresh Evidence for Agent Recovery",
             ["https://one.example/fresh", "https://two.example/fresh"],
         ).model_dump(),
         idea(
-            "Old opportunity",
+            "Historical Evidence for Agent Recovery",
             ["https://one.example/old", "https://one.example/old-2"],
             gap_score=5,
         ).model_dump(),
@@ -87,8 +96,8 @@ def test_rank_ideas_prefers_fresh_diverse_evidence() -> None:
     ranked = discovery.rank_ideas(candidates, raw, "2026-06-22", 30)
 
     assert [item["title"] for item in ranked] == [
-        "Fresh opportunity",
-        "Old opportunity",
+        "Fresh Evidence for Agent Recovery",
+        "Historical Evidence for Agent Recovery",
     ]
     assert ranked[0]["rank"] == 1
     assert ranked[0]["freshness_score"] > ranked[1]["freshness_score"]

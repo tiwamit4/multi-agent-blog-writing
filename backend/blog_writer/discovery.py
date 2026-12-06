@@ -22,13 +22,21 @@ from .research import RESEARCH_WORKERS, _iso_to_date, _tavily_search
 class DiscoveryIdea(BaseModel):
     """One candidate blog opportunity proposed by the gap analyst."""
 
-    title: str
+    title: str = Field(description="A standalone technical topic of exactly 4 or 5 words.")
     angle: str
     why_trending: str
     content_gap: str
     gap_score: int = Field(..., ge=1, le=5)
     evidence_urls: list[str] = Field(..., min_length=2, max_length=5)
     keywords: list[str] = Field(default_factory=list, max_length=8)
+
+    @field_validator("title")
+    @classmethod
+    def validate_topic_length(cls, value: str) -> str:
+        words = value.split()
+        if len(words) not in (4, 5):
+            raise ValueError("Discovery topic titles must contain 4 or 5 words.")
+        return " ".join(words)
 
     @field_validator("title", "angle", "why_trending", "content_gap")
     @classmethod

@@ -1,11 +1,21 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import App from "../src/App";
+import App, { groupBlogRuns } from "../src/App";
 import ArticlePreview from "../src/ArticlePreview";
 import OutlineEditor from "../src/OutlineEditor";
 import type { Plan } from "../src/types";
 import { DiscoveryResults, discoveryPrompt } from "../src/DiscoveryWorkspace";
 import type { DiscoveryIdea, RunSnapshot } from "../src/types";
+
+test("history groups phases by blog identity, not by matching titles", () => {
+  const run = (run_id: string, blog_id?: string): RunSnapshot => ({
+    run_id, phase: "writing", status: "completed", current_state: { blog_id, topic: "AI" },
+    target_word_range: [120, 300], elapsed_seconds: 0, metrics: {}, logs: [], node_counts: {},
+  });
+  const groups = groupBlogRuns([run("draft", "a"), run("outline", "a"), run("research", "b"), run("legacy")]);
+  expect([...groups.keys()]).toEqual(["a", "b", "legacy"]);
+  expect(groups.get("a")?.map(item => item.run_id)).toEqual(["draft", "outline"]);
+});
 
 test("initial workspace shows blog creation and saved-run controls", () => {
   const html = renderToStaticMarkup(<App />);
@@ -25,7 +35,7 @@ test("discovery results show ranked ideas, grounded sources and blog handoff", (
   expect(html).toContain("Durable agents");
   expect(html).toContain("https://example.com/source");
   expect(html).toContain("Write this topic");
-  expect(discoveryPrompt(idea)).toBe("Durable agents\n\nRecommended angle: Recovery patterns\nContent gap to address: Operational examples");
+  expect(discoveryPrompt(idea)).toBe(idea.title);
 });
 
 test("outline review renders editable plan fields and section options", () => {

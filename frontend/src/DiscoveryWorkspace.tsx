@@ -6,7 +6,7 @@ import type { DiscoveryIdea, RunSnapshot } from "./types";
 const terminal = new Set(["completed", "failed", "cancelled", "interrupted"]);
 
 export function discoveryPrompt(idea: DiscoveryIdea) {
-  return `${idea.title}\n\nRecommended angle: ${idea.angle}\nContent gap to address: ${idea.content_gap}`;
+  return idea.title;
 }
 
 export function DiscoveryResults({ run, onWrite }: { run: RunSnapshot; onWrite: (topic: string, date: string) => void }) {
