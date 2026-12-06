@@ -38,6 +38,22 @@ def test_review_lifecycle_over_http(tmp_path, monkeypatch, sample_plan):
         assert response.json()["phase"] == phase
         assert client.get(f"/runs/{phase}").json()["status"] == "completed"
     assert len(client.get("/runs").json()) == len(steps)
+    for action, payload in [
+        ("approve-sources", {"evidence": []}),
+        ("approve-outline", {"plan": sample_plan.model_dump()}),
+        ("approve-sections", {"sections": sections}),
+        ("regenerate-section", {"target_task_id": 1}),
+    ]:
+        assert client.post(f"/runs/finalizing/{action}", json=payload).status_code == 409
+    assert client.post("/runs/evidence/approve-outline", json={"plan": sample_plan.model_dump()}).status_code == 409
+    for action, payload in [
+        ("approve-sources", {"evidence": []}),
+        ("approve-outline", {"plan": sample_plan.model_dump()}),
+        ("approve-sections", {"sections": sections}),
+        ("regenerate-section", {"target_task_id": 1}),
+    ]:
+        assert client.post(f"/runs/finalizing/{action}", json=payload).status_code == 409
+    assert client.post("/runs/evidence/approve-outline", json={"plan": sample_plan.model_dump()}).status_code == 409
     assert client.delete("/runs/finalizing/blog").json()["deleted_runs"] == len(steps)
     assert client.get("/runs").json() == []
 

@@ -14,6 +14,7 @@ import {
 import DiscoveryWorkspace from "./DiscoveryWorkspace";
 import OutlineEditor from "./OutlineEditor";
 import StudioMark from "./StudioMark";
+import { clearBlogDrafts, readDraft, saveDraft, type ReviewDraft } from "./reviewDrafts";
 import type { EvidenceItem, Plan, RunSnapshot, SectionDraft } from "./types";
 
 const terminalStatuses = new Set(["completed", "cancelled", "failed", "interrupted"]);
@@ -70,6 +71,28 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [planJson, setPlanJson] = useState("");
   const [sections, setSections] = useState<SectionDraft[]>([]);
+  const [saveStatus, setSaveStatus] = useState("");
+  const [resumeId, setResumeId] = useState(() => {
+    try { return sessionStorage.getItem("blog-writer:last-review") || ""; } catch { return ""; }
+  });
+  useEffect(() => {
+    if (!resumeId || runId) return;
+    let cancelled = false;
+    getRun(resumeId).then(snapshot => { if (!cancelled) openRun(snapshot); })
+      .catch(() => { if (!cancelled) setResumeId(""); });
+    return () => { cancelled = true; };
+  }, [resumeId, runId]);
+
+  function editReview(draft: ReviewDraft) {
+    if (!run) return;
+    if ("evidence" in draft) setEvidence(draft.evidence);
+    if ("planJson" in draft) setPlanJson(draft.planJson);
+    if ("sections" in draft) setSections(draft.sections);
+    try {
+      saveDraft(localStorage, run.current_state.blog_id || run.run_id, run.run_id, draft);
+      setSaveStatus("Saved in this browser");
+    } catch { setSaveStatus("Unsaved changes: browser storage is unavailable."); }
+  }
   const isActive = Boolean(runId && (!run || run.run_id !== runId || !terminalStatuses.has(run.status)));
 
   useEffect(() => {
@@ -97,6 +120,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     if (!window.confirm(`Delete "${title}" and all its saved runs, article, and images? This cannot be undone.`)) return;
     await performAction(async () => {
       await deleteBlog(snapshot.run_id);
+      setResumeId("");
+      try { clearBlogDrafts(localStorage, snapshot.current_state.blog_id || snapshot.run_id); } catch { /* Storage may be disabled. */ }
       if (run && run.current_state.blog_id === snapshot.current_state.blog_id) {
         setRun(null);
         setRunId("");
@@ -110,6 +135,9 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   }
 
   useEffect(() => {
+    if (runId) {
+      try { sessionStorage.setItem("blog-writer:last-review", runId); } catch { /* Optional tab restoration. */ }
+    }
     if (!runId) return;
     if (run?.run_id === runId && terminalStatuses.has(run.status)) return;
     let stopped = false;
@@ -136,14 +164,20 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   useEffect(() => {
     if (!run || run.status !== "completed" || hydratedRunId.current === run.run_id) return;
     hydratedRunId.current = run.run_id;
+    let draft: ReviewDraft | null = null;
+    setSaveStatus("");
+    try {
+      draft = readDraft(localStorage, run.current_state.blog_id || run.run_id, run.run_id);
+      if (draft) setSaveStatus("Saved in this browser");
+    } catch { setSaveStatus("Could not load the saved draft."); }
     if (run.phase === "evidence") {
-      setEvidence(run.current_state.evidence ?? []);
+      setEvidence(draft && "evidence" in draft ? draft.evidence : run.current_state.evidence ?? []);
     }
     if (run.phase === "planning" && run.current_state.plan) {
-      setPlanJson(JSON.stringify(run.current_state.plan, null, 2));
+      setPlanJson(draft && "planJson" in draft ? draft.planJson : JSON.stringify(run.current_state.plan, null, 2));
     }
     if (["writing", "section_regeneration"].includes(run.phase)) {
-      setSections(sectionDraftsFromRun(run));
+      setSections(draft && "sections" in draft ? draft.sections : sectionDraftsFromRun(run));
     }
   }, [run]);
 
@@ -175,8 +209,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
       setError("Enter a topic first.");
       return;
     }
-    setEvidence([]); setPlanJson(""); setSections([]);
     const result = await startEvidence(topic.trim(), asOf);
+    setEvidence([]); setPlanJson(""); setSections([]);
     setRun(null);
     setPollError("");
     setRunId(result.run_id);
@@ -308,11 +342,13 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           <button disabled={busy} onClick={() => void performAction(async () => { setRun(await cancelRun(runId)); })}>Cancel run</button>
         </div>}
 
+        {(canReviewEvidence || canReviewOutline || canReviewSections) && saveStatus &&
+          <p role="status" className="caption">{saveStatus}</p>}
         {canReviewEvidence && (
           <section className="panel">
             <header>
               <h2>Human Evidence Review</h2>
-              <button onClick={() => setEvidence([...evidence, { title: "", url: "" }])}>
+              <button onClick={() => editReview({ evidence: [...evidence, { title: "", url: "" }] })}>
                 Add source
               </button>
             </header>
@@ -324,7 +360,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                     onChange={(event) => {
                       const copy = [...evidence];
                       copy[index] = { ...item, title: event.target.value };
-                      setEvidence(copy);
+                      editReview({ evidence: copy });
                     }}
                     placeholder="Title"
                   />
@@ -333,11 +369,11 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                     onChange={(event) => {
                       const copy = [...evidence];
                       copy[index] = { ...item, url: event.target.value };
-                      setEvidence(copy);
+                      editReview({ evidence: copy });
                     }}
                     placeholder="URL"
                   />
-                  <button onClick={() => setEvidence(evidence.filter((_, i) => i !== index))}>
+                  <button onClick={() => editReview({ evidence: evidence.filter((_, i) => i !== index) })}>
                     Remove
                   </button>
                 </div>
@@ -355,7 +391,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
               <h2>Human Outline Review</h2>
             </header>
             <form onSubmit={event => { event.preventDefault(); void performAction(approveOutlineStep); }}>
-              <OutlineEditor value={planJson} onChange={setPlanJson} wordRange={run.target_word_range} />
+              <OutlineEditor value={planJson} onChange={planJson => editReview({ planJson })} wordRange={run.target_word_range} />
               <button type="submit" className="primary" disabled={!planJson || busy || isActive}>
                 3. Write section drafts
               </button>
@@ -382,7 +418,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                   onChange={(event) => {
                     const copy = [...sections];
                     copy[index] = { ...section, markdown: event.target.value };
-                    setSections(copy);
+                    editReview({ sections: copy });
                   }}
                 />
               </div>

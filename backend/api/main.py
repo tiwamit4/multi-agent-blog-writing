@@ -97,18 +97,20 @@ def _get_snapshot(run_id: str) -> RunSnapshotResponse:
     return _snapshot_response(record)
 
 
-def _state_for_next_phase(run_id: str) -> dict[str, Any]:
+def _state_for_next_phase(run_id: str, *allowed_phases: str) -> dict[str, Any]:
     """Load raw typed terminal state before starting the next approved phase."""
     job = ACTIVE_JOBS.get(run_id)
     if job is not None:
         snapshot = job.snapshot()
         status = snapshot["status"]
+        phase = snapshot["phase"]
         state = snapshot["current_state"]
     else:
         record = run_store.get_run(run_id)
         if record is None:
             raise HTTPException(status_code=404, detail="Run not found.")
         status = record["status"]
+        phase = record["phase"]
         state = record["state"]
 
     if status not in TERMINAL_JOB_STATUSES:
@@ -121,6 +123,8 @@ def _state_for_next_phase(run_id: str) -> dict[str, Any]:
             status_code=409,
             detail=f"Run must be completed before approval; current status is {status}.",
         )
+    if phase not in allowed_phases:
+        raise HTTPException(status_code=409, detail=f"This action requires a completed {' or '.join(allowed_phases)} run, not {phase}.")
     return dict(state)
 
 
@@ -281,7 +285,7 @@ def approve_sources(
     payload: EvidenceApprovalRequest,
 ) -> RunStartResponse:
     """Start outline generation from human-approved sources."""
-    state = _state_for_next_phase(run_id)
+    state = _state_for_next_phase(run_id, "evidence")
     return _start_phase(
         planning_app,
         _state_with_evidence(state, payload.evidence),
@@ -295,7 +299,7 @@ def approve_outline(
     payload: OutlineApprovalRequest,
 ) -> RunStartResponse:
     """Start section draft generation from a human-approved outline."""
-    state = _state_for_next_phase(run_id)
+    state = _state_for_next_phase(run_id, "planning")
     return _start_phase(writing_app, _state_with_plan(state, payload.plan), "writing")
 
 
@@ -305,7 +309,7 @@ def regenerate_section(
     payload: RegenerateSectionRequest,
 ) -> RunStartResponse:
     """Regenerate one section draft while preserving reviewed edits."""
-    state = _state_for_next_phase(run_id)
+    state = _state_for_next_phase(run_id, "writing", "section_regeneration")
     if payload.sections is not None:
         state = _state_with_sections(
             state,
@@ -325,6 +329,6 @@ def approve_sections(
     payload: SectionsApprovalRequest,
 ) -> RunStartResponse:
     """Start final article assembly from human-approved section drafts."""
-    state = _state_for_next_phase(run_id)
+    state = _state_for_next_phase(run_id, "writing", "section_regeneration")
     sections = [(section.task_id, section.markdown) for section in payload.sections]
     return _start_phase(finalizing_app, _state_with_sections(state, sections), "finalizing")
