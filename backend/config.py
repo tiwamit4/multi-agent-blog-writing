@@ -3,6 +3,7 @@
 # Text and image generation. Keep credentials in backend/.env.
 #GROQ_MODEL = "qwen/qwen3.8-27b"
 GROQ_MODEL = "openai/gpt-oss-20b"
+GEMINI_TEXT_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 GEMINI_IMAGE_MODEL = "gemini-3.8-flash"
 GROQ_TEMPERATURE = 0.6
 GROQ_TOP_P = 0.95

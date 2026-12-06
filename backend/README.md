@@ -4,6 +4,11 @@ This folder contains the FastAPI service, blog-writing agents, and tests. Run Py
 
 Keep `GROQ_API_KEY`, `TAVILY_API_KEY`, and `GOOGLE_API_KEY` in `.env` here.
 
+Groq is the primary text provider. On connection errors, timeouts, rate limits,
+server errors, or two invalid structured responses, the backend sends that
+step's prompt and evidence to `GEMINI_TEXT_FALLBACK_MODEL` (set in `config.py`)
+using `GOOGLE_API_KEY`. Image generation is configured separately.
+
 ```powershell
 python -m pip install -r requirements.txt
 python -m uvicorn api.main:app --reload

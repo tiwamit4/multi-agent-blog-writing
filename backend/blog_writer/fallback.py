@@ -1,0 +1,43 @@
+"""Gemini backup for text requests after retryable Groq failures."""
+
+import json
+import logging
+import os
+
+from google import genai
+from google.genai import types
+from groq import APIConnectionError, InternalServerError, RateLimitError
+from langchain_core.messages import SystemMessage
+
+import config
+from .prompt import STRUCTURED_RETRY_PROMPT
+
+TRANSIENT_GROQ_ERRORS = (APIConnectionError, InternalServerError, RateLimitError)
+
+
+def gemini_text(messages, schema=None):
+    """Preserve system instructions separately from topic and evidence data."""
+    logging.getLogger(__name__).warning("Using Gemini text fallback: %s", config.GEMINI_TEXT_FALLBACK_MODEL)
+    instructions = [m.content for m in messages if isinstance(m, SystemMessage)]
+    contents = [m.content for m in messages if not isinstance(m, SystemMessage)]
+    if schema is not None:
+        instructions.append(STRUCTURED_RETRY_PROMPT + json.dumps(schema.model_json_schema()))
+    with genai.Client(api_key=os.environ["GOOGLE_API_KEY"], http_options=types.HttpOptions(
+        timeout=60000, retry_options=types.HttpRetryOptions(attempts=1),
+    )) as client:
+        response = client.models.generate_content(
+            model=config.GEMINI_TEXT_FALLBACK_MODEL, contents=contents,
+            config=types.GenerateContentConfig(system_instruction="\n".join(instructions),
+                response_mime_type="application/json" if schema is not None else "text/plain"),
+        )
+        text = (response.text or "").strip()
+    if not text:
+        raise ValueError("Gemini fallback returned no text.")
+    return schema.model_validate_json(text) if schema is not None else text
+
+
+def invoke_text(client, messages):
+    try:
+        return client.invoke(messages).content.strip()
+    except TRANSIENT_GROQ_ERRORS:
+        return gemini_text(messages)

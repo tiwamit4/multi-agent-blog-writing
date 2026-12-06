@@ -29,3 +29,5 @@ frontend/coverage/
 # Local OS and editor files
 .DS_Store
 Thumbs.db
+gemini_text_check.ipynb
+gemini_image_check.ipynb

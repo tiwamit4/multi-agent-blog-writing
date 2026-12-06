@@ -10,6 +10,7 @@ from .clients import llm
 from .models import EvidenceItem, Plan, State, Task
 from .prompt import ORCHESTRATOR_SYSTEM_PROMPT, WORKER_SYSTEM_PROMPT
 from .structured import invoke_structured
+from .fallback import invoke_text
 
 
 def orchestrator_node(state: State) -> dict:
@@ -145,7 +146,7 @@ def worker_node(payload: dict) -> dict:
         for item in evidence[: config.WORKER_EVIDENCE_LIMIT]
     )
 
-    section_md = llm.invoke(
+    section_md = invoke_text(llm,
         [
             SystemMessage(content=WORKER_SYSTEM_PROMPT),
             HumanMessage(
@@ -172,7 +173,7 @@ def worker_node(payload: dict) -> dict:
                 )
             ),
         ]
-    ).content.strip()
+    )
 
     if payload.get("mode") == "open_book" or task.requires_citations:
         # Preserve grounded links, but strip placeholders like example.com URLs.

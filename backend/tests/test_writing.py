@@ -22,12 +22,11 @@ def test_planner_retries_schema_failure_once(monkeypatch, sample_state, recover)
     invoke = client.with_structured_output.return_value.invoke
     invoke.side_effect = [invalid, sample_state["plan"] if recover else invalid]
     monkeypatch.setattr("blog_writer.writing.llm", client)
+    fallback = Mock(return_value=sample_state["plan"])
+    monkeypatch.setattr("blog_writer.structured.gemini_text", fallback)
 
-    if recover:
-        assert orchestrator_node(sample_state)["plan"] is sample_state["plan"]
-    else:
-        with pytest.raises(ValueError, match="Plan: invalid structured output twice"):
-            orchestrator_node(sample_state)
+    assert orchestrator_node(sample_state)["plan"] is sample_state["plan"]
+    assert fallback.call_count == (0 if recover else 1)
     assert invoke.call_count == 2
     assert '"blog_title"' in invoke.call_args.args[0][-1].content
 
