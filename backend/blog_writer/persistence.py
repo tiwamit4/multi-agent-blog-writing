@@ -258,18 +258,32 @@ class RunStore:
             if any(row["status"] in {"created", "running", "cancelling"} for row in rows):
                 raise ValueError("Wait for all blog phases to finish before deleting the blog.")
             threads = [row["checkpoint_thread_id"] for row in rows]
-            tables = {
-                row["name"]
-                for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-            }
-            for table in ("writes", "checkpoints", "checkpoint_blobs"):
-                if table in tables:
-                    connection.executemany(
-                        f"DELETE FROM {table} WHERE thread_id = ?",
-                        [(thread_id,) for thread_id in threads],
-                    )
+            self._delete_checkpoints(connection, threads)
             connection.execute("DELETE FROM blog_runs WHERE blog_id = ?", (blog_id,))
             return len(rows)
+
+    def delete_discovery(self, run_id: str) -> bool:
+        """Delete only a finished discovery run and its own checkpoint thread."""
+        with self._connect() as connection:
+            connection.execute("BEGIN IMMEDIATE")
+            row = connection.execute(
+                "SELECT status, checkpoint_thread_id FROM blog_runs WHERE run_id = ? AND phase = 'discovery'",
+                (run_id,),
+            ).fetchone()
+            if row is None:
+                return False
+            if row["status"] not in {"completed", "failed", "cancelled", "interrupted"}:
+                raise ValueError("Wait for discovery to finish before deleting this run.")
+            self._delete_checkpoints(connection, [row["checkpoint_thread_id"]])
+            connection.execute("DELETE FROM blog_runs WHERE run_id = ?", (run_id,))
+            return True
+
+    @staticmethod
+    def _delete_checkpoints(connection: sqlite3.Connection, threads: list[str]) -> None:
+        tables = {row["name"] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+        for table in ("writes", "checkpoints", "checkpoint_blobs"):
+            if table in tables:
+                connection.executemany(f"DELETE FROM {table} WHERE thread_id = ?", [(t,) for t in threads])
 
     @staticmethod
     def _decode_row(row: sqlite3.Row) -> dict[str, Any]:

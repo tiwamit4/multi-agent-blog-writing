@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import StudioMark from "./StudioMark";
-import { cancelRun, getRun, listRuns, startDiscovery } from "./api";
+import { cancelRun, deleteDiscoveryRun, getRun, listRuns, startDiscovery } from "./api";
 import type { DiscoveryIdea, RunSnapshot } from "./types";
 
 const terminal = new Set(["completed", "failed", "cancelled", "interrupted"]);
@@ -57,6 +57,7 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
   const [runId, setRunId] = useState("");
   const [run, setRun] = useState<RunSnapshot | null>(null);
   const [history, setHistory] = useState<RunSnapshot[]>([]);
+  const [selectedHistoryId, setSelectedHistoryId] = useState("");
   const [error, setError] = useState("");
   const [pollError, setPollError] = useState("");
   const [historyError, setHistoryError] = useState("");
@@ -89,7 +90,18 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
   async function discover() {
     if (!seed.trim()) { setError("Enter a technology or domain to explore."); return; }
     const result = await startDiscovery(seed.trim(), date, lookback, maxIdeas);
+    setSelectedHistoryId("");
     setRun(null); setPollError(""); setRunId(result.run_id);
+  }
+  async function removeDiscovery(item: RunSnapshot) {
+    if (!window.confirm(`Delete the saved discovery run for "${item.current_state.seed_topic ?? item.run_id}" and its ideas?`)) return;
+    await act(async () => {
+      await deleteDiscoveryRun(item.run_id);
+      setSelectedHistoryId("");
+      setHistory(previous => previous.filter(entry => entry.run_id !== item.run_id));
+      if (item.run_id === runId) { setRunId(""); setRun(null); setPollError(""); }
+      await refreshHistory();
+    });
   }
   return <main className="app-shell">
     <aside className="sidebar">
@@ -105,9 +117,14 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
         <button disabled={busy} onClick={() => void refreshHistory()}>Refresh runs</button>
         {historyError && <p role="alert" className="caption">{historyError}</p>}
         {!history.length && !historyError && <p className="caption">No discovery runs yet.</p>}
-        {history.map(item => <button className="history-item" disabled={busy || active} key={item.run_id} onClick={() => {
+        {history.map(item => <div className="saved-blog-row" key={item.run_id}><button className="history-item" disabled={busy || active} onClick={() => {
+          setSelectedHistoryId(item.run_id);
           setRunId(item.run_id); setRun(item); setSeed(item.current_state.seed_topic ?? ""); setDate(item.current_state.as_of ?? date); setError(""); setPollError("");
-        }}>{item.current_state.seed_topic ?? "Topic discovery"}<small>{item.status}</small></button>)}
+        }}>{item.current_state.seed_topic ?? "Topic discovery"}<small>{item.status}</small></button>
+          {selectedHistoryId === item.run_id && terminal.has(item.status) && <button className="delete-button" disabled={busy || active}
+            aria-label={`Delete discovery run for ${item.current_state.seed_topic ?? item.run_id}`}
+            onClick={() => void removeDiscovery(item)}>Delete</button>}
+        </div>)}
       </div>
     </aside>
     <section className="workspace">

@@ -90,3 +90,7 @@ export function cancelRun(runId: string) {
 export function deleteBlog(runId: string) {
   return request<{ deleted_runs: number }>(`/runs/${runId}/blog`, { method: "DELETE" });
 }
+
+export function deleteDiscoveryRun(runId: string) {
+  return request<{ deleted_runs: number }>(`/runs/${encodeURIComponent(runId)}/discovery`, { method: "DELETE" });
+}

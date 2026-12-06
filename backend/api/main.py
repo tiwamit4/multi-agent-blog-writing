@@ -250,6 +250,21 @@ def delete_saved_blog(run_id: str) -> dict[str, int]:
     return {"deleted_runs": deleted_runs}
 
 
+@app.delete("/runs/{run_id}/discovery")
+def delete_discovery_run(run_id: str) -> dict[str, int]:
+    job = ACTIVE_JOBS.get(run_id)
+    if job and job.snapshot()["status"] not in TERMINAL_JOB_STATUSES:
+        raise HTTPException(status_code=409, detail="Wait for the run to finish before deleting.")
+    try:
+        deleted = run_store.delete_discovery(run_id)
+    except ValueError as error:
+        raise HTTPException(status_code=409, detail=str(error)) from error
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Discovery run not found.")
+    ACTIVE_JOBS.pop(run_id, None)
+    return {"deleted_runs": 1}
+
+
 @app.post("/runs/{run_id}/cancel", response_model=RunSnapshotResponse)
 def cancel_run(run_id: str) -> RunSnapshotResponse:
     """Cancel an active background graph job."""
