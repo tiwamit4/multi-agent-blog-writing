@@ -159,4 +159,4 @@ Research is skipped for evergreen topics. For research-enabled topics, Tavily fa
 
 Images are not generated
 
-Confirm that GOOGLE_API_KEY is configured. The application keeps the blog usable and inserts an image-generation failure block when image generation fails.
+Confirm that GOOGLE_API_KEY is configured. Failed images are omitted from the article. Set ENABLE_ARTICLE_IMAGES to False in backend/config.py to skip image planning and generation.

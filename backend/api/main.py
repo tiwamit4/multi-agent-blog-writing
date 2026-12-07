@@ -44,6 +44,7 @@ from .schemas import (
     RunSnapshotResponse,
     RunStartResponse,
     SectionsApprovalRequest,
+    SectionDraft,
     StartEvidenceRequest,
     StartDiscoveryRequest,
 )
@@ -303,6 +304,25 @@ def approve_outline(
     return _start_phase(writing_app, _state_with_plan(state, payload.plan), "writing")
 
 
+def _reviewed_sections(state: dict, drafts: list[SectionDraft]) -> dict:
+    expected = {task.id for task in state["plan"].tasks}
+    seen: set[int] = set()
+    issues = []
+    for draft in drafts:
+        if draft.task_id in seen:
+            issues.append(f"Duplicate section {draft.task_id}.")
+        if draft.task_id not in expected:
+            issues.append(f"Unknown section {draft.task_id}.")
+        if not draft.markdown.strip():
+            issues.append(f"Section {draft.task_id} is blank.")
+        seen.add(draft.task_id)
+    if expected - seen:
+        issues.append(f"Missing sections: {sorted(expected - seen)}.")
+    if issues:
+        raise HTTPException(status_code=422, detail=" ".join(issues))
+    return _state_with_sections(state, [(s.task_id, s.markdown) for s in drafts])
+
+
 @app.post("/runs/{run_id}/regenerate-section", response_model=RunStartResponse)
 def regenerate_section(
     run_id: str,
@@ -311,10 +331,9 @@ def regenerate_section(
     """Regenerate one section draft while preserving reviewed edits."""
     state = _state_for_next_phase(run_id, "writing", "section_regeneration")
     if payload.sections is not None:
-        state = _state_with_sections(
-            state,
-            [(section.task_id, section.markdown) for section in payload.sections],
-        )
+        state = _reviewed_sections(state, payload.sections)
+    if not any(task.id == payload.target_task_id for task in state["plan"].tasks):
+        raise HTTPException(status_code=422, detail="Unknown section selected for regeneration.")
     state["target_task_id"] = payload.target_task_id
     return _start_phase(
         section_draft_regeneration_app,
@@ -330,5 +349,4 @@ def approve_sections(
 ) -> RunStartResponse:
     """Start final article assembly from human-approved section drafts."""
     state = _state_for_next_phase(run_id, "writing", "section_regeneration")
-    sections = [(section.task_id, section.markdown) for section in payload.sections]
-    return _start_phase(finalizing_app, _state_with_sections(state, sections), "finalizing")
+    return _start_phase(finalizing_app, _reviewed_sections(state, payload.sections), "finalizing")

@@ -1,5 +1,9 @@
 from __future__ import annotations
 
+from io import BytesIO
+from unittest.mock import Mock
+from PIL import Image
+
 import pytest
 
 from blog_writer import images as image_module
@@ -38,6 +42,41 @@ def test_image_plan_accepts_only_placeholder_insertions() -> None:
     )
     with pytest.raises(ValueError, match="changed article content"):
         validate_image_plan(original, changed)
+
+
+def test_image_response_is_checked_and_encoded_as_png(monkeypatch):
+    from google import genai
+
+    client = Mock()
+    monkeypatch.setattr(genai, "Client", lambda **kwargs: client)
+    jpeg = BytesIO()
+    Image.new("RGB", (2, 2)).save(jpeg, format="JPEG")
+    part = Mock()
+    client.models.generate_content.return_value.parts = [part]
+    part.inline_data.data = jpeg.getvalue()
+    generate = lambda: image_module._gemini_generate_image_bytes("blue square", "1024x1024", "high")
+    with Image.open(BytesIO(generate())) as returned:
+        assert returned.format == "PNG"
+    assert client.models.generate_content.call_args.kwargs["config"].image_config is None
+    part.inline_data.data = b"not an image"
+    with pytest.raises(OSError):
+        generate()
+
+
+def test_quota_failure_keeps_article_clean_and_stops_image_requests(tmp_path, monkeypatch, sample_state):
+    class QuotaError(Exception):
+        code = 429
+
+    generate = Mock(side_effect=QuotaError("provider detail"))
+    monkeypatch.setattr(image_module, "_gemini_generate_image_bytes", generate)
+    monkeypatch.setattr(image_module, "blog_run_dir", lambda _: tmp_path)
+    monkeypatch.setattr(image_module, "blog_images_dir", lambda *_: tmp_path / "images")
+    monkeypatch.setattr(image_module, "project_relative", str)
+    specs = [image_spec(), image_spec(placeholder="[[IMAGE_2]]", filename="second.png")]
+    state = dict(sample_state, md_with_placeholders="Approved text\n[[IMAGE_1]]\n[[IMAGE_2]]",
+                 image_specs=[s.model_dump() for s in specs])
+    assert image_module.generate_and_place_images(state)["final"].strip() == "Approved text"
+    generate.assert_called_once()
 
 
 def test_image_plan_rejects_duplicate_filenames() -> None:

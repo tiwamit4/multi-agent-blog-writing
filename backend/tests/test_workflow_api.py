@@ -38,6 +38,16 @@ def test_review_lifecycle_over_http(tmp_path, monkeypatch, sample_plan):
         assert response.json()["phase"] == phase
         assert client.get(f"/runs/{phase}").json()["status"] == "completed"
     assert len(client.get("/runs").json()) == len(steps)
+    for invalid in ([], sections[:-1], sections + sections[:1],
+                    sections + [{"task_id": 999, "markdown": "Unknown"}],
+                    [dict(sections[0], markdown="   "), *sections[1:]]):
+        assert client.post("/runs/writing/approve-sections", json={"sections": invalid}).status_code == 422
+    assert client.post("/runs/writing/regenerate-section", json={"target_task_id": 999}).status_code == 422
+    for invalid in ([], sections[:-1], sections + sections[:1],
+                    sections + [{"task_id": 999, "markdown": "Unknown"}],
+                    [dict(sections[0], markdown="   "), *sections[1:]]):
+        assert client.post("/runs/writing/approve-sections", json={"sections": invalid}).status_code == 422
+    assert client.post("/runs/writing/regenerate-section", json={"target_task_id": 999}).status_code == 422
     for action, payload in [
         ("approve-sources", {"evidence": []}),
         ("approve-outline", {"plan": sample_plan.model_dump()}),

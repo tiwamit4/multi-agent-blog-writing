@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import os
 import re
+import logging
+from io import BytesIO
 from pathlib import Path
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
-from config import GEMINI_IMAGE_MODEL
+from PIL import Image
+from config import ENABLE_ARTICLE_IMAGES, GEMINI_IMAGE_MODEL
 
 from .clients import llm
 from .structured import invoke_structured
@@ -27,11 +30,6 @@ from .prompt import (
 )
 
 _PLACEHOLDER_RE = re.compile(r"\[\[IMAGE_[123]\]\]")
-_ASPECT_RATIO_BY_SIZE = {
-    "1024x1024": "1:1",
-    "1024x1536": "2:3",
-    "1536x1024": "3:2",
-}
 
 
 def _normalized_markdown(markdown: str) -> str:
@@ -64,6 +62,8 @@ def validate_image_plan(merged_markdown: str, image_plan: GlobalImagePlan) -> No
 def decide_images(state: State) -> dict:
     """Ask whether images are useful and return placeholder-enhanced markdown."""
     merged_md = state["merged_md"]
+    if not ENABLE_ARTICLE_IMAGES:
+        return {"md_with_placeholders": merged_md, "image_specs": []}
     plan = state["plan"]
     if plan is None:
         raise ValueError("Cannot plan images without an approved blog plan.")
@@ -120,7 +120,7 @@ def _gemini_generate_image_bytes(
             max_delay=8.0,
             exp_base=2.0,
             jitter=0.2,
-            http_status_codes=[408, 429, 500, 502, 503, 504],
+            http_status_codes=[408, 500, 502, 503, 504],
         ),
     )
     client = genai.Client(api_key=api_key, http_options=http_options)
@@ -133,10 +133,6 @@ def _gemini_generate_image_bytes(
         contents=generation_prompt,
         config=types.GenerateContentConfig(
             response_modalities=["IMAGE"],
-            image_config=types.ImageConfig(
-                aspect_ratio=_ASPECT_RATIO_BY_SIZE[size],
-                output_mime_type="image/png",
-            ),
             safety_settings=[
                 types.SafetySetting(
                     category="HARM_CATEGORY_DANGEROUS_CONTENT",
@@ -159,7 +155,13 @@ def _gemini_generate_image_bytes(
     for part in parts:
         inline = getattr(part, "inline_data", None)
         if inline and getattr(inline, "data", None):
-            return inline.data
+            with Image.open(BytesIO(inline.data), formats=["PNG", "JPEG", "WEBP"]) as image:
+                image.load()
+                if image.format == "PNG":
+                    return inline.data
+                output = BytesIO()
+                image.convert("RGBA").save(output, format="PNG")
+                return output.getvalue()
 
     raise RuntimeError("No inline image bytes found in the Gemini response.")
 
@@ -205,13 +207,12 @@ def generate_and_place_images(state: State) -> dict:
                 )
                 atomic_write_bytes(output_path, image_bytes)
             except Exception as error:
-                prompt_block = (
-                    f"> **[IMAGE GENERATION FAILED]** {spec.get('caption', '')}\n>\n"
-                    f"> **Alt:** {spec.get('alt', '')}\n>\n"
-                    f"> **Prompt:** {spec.get('prompt', '')}\n>\n"
-                    f"> **Error:** {error}\n"
-                )
-                markdown = markdown.replace(placeholder, prompt_block)
+                logging.getLogger(__name__).warning("Skipping article image %s (%s)", filename, type(error).__name__)
+                markdown = markdown.replace(placeholder, "")
+                if getattr(error, "code", None) == 429:
+                    for remaining in image_specs:
+                        markdown = markdown.replace(remaining["placeholder"], "")
+                    break
                 continue
 
         image_path = project_relative(output_path)

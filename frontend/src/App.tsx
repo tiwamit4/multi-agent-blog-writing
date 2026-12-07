@@ -169,7 +169,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     try {
       draft = readDraft(localStorage, run.current_state.blog_id || run.run_id, run.run_id);
       if (draft) setSaveStatus("Saved in this browser");
-    } catch { setSaveStatus("Could not load the saved draft."); }
+    } catch { setSaveStatus("Could not load the saved draft. Showing the server copy."); }
     if (run.phase === "evidence") {
       setEvidence(draft && "evidence" in draft ? draft.evidence : run.current_state.evidence ?? []);
     }
@@ -344,6 +344,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
 
         {(canReviewEvidence || canReviewOutline || canReviewSections) && saveStatus &&
           <p role="status" className="caption">{saveStatus}</p>}
+        {(canReviewEvidence || canReviewOutline || canReviewSections) &&
+          <fieldset className="review-fields" aria-label="Review edits" disabled={busy || isActive}>
         {canReviewEvidence && (
           <section className="panel">
             <header>
@@ -429,6 +431,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           </section>
         )}
 
+          </fieldset>}
         {run && <section className="panel"><h2>Usage and performance</h2><div className="metrics-grid">
           {[ ["Input tokens", Number(run.metrics.input_tokens ?? 0).toLocaleString()], ["Output tokens", Number(run.metrics.output_tokens ?? 0).toLocaleString()], ["LLM calls", String(run.metrics.llm_calls ?? 0)], ["Elapsed", `${run.elapsed_seconds.toFixed(1)}s`] ].map(([label, value]) => <div key={label}><span className="label">{label}</span><strong>{value}</strong></div>)}
         </div><p className="caption">Metrics for this phase.</p></section>}

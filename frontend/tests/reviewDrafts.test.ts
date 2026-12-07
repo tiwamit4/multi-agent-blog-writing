@@ -16,6 +16,9 @@ test("review edits round-trip per run and deletion is scoped to the blog", () =>
   saveDraft(storage, "a", "planning", { planJson: "{}" });
   saveDraft(storage, "ab", "evidence", { evidence: [] });
   expect(readDraft(storage, "a", "writing")).toEqual(draft);
+  expect(() => readDraft(storage, "a", "planning")).toThrow();
+  saveDraft(storage, "a", "planning", { planJson: "broken json" });
+  expect(() => readDraft(storage, "a", "planning")).toThrow();
   expect(readDraft(storage, "a", "regeneration")).toBeNull();
   clearBlogDrafts(storage, "a");
   expect(storage.length).toBe(1);
