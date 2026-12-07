@@ -24,10 +24,11 @@ def test_review_lifecycle_over_http(tmp_path, monkeypatch, sample_plan):
     monkeypatch.setattr(main, "_start_phase", complete)
     client = TestClient(main.app)
     assert client.get("/health").json() == {"status": "ok"}
-    sections = [{"task_id": t.id, "markdown": t.title} for t in sample_plan.tasks]
+    url = "https://example.org/source"
+    sections = [{"task_id": t.id, "markdown": f"{t.title} [Source]({url})"} for t in sample_plan.tasks]
     steps = [
         ("/runs/evidence", {"topic": "Test topic"}, "evidence"),
-        ("/runs/evidence/approve-sources", {"evidence": []}, "planning"),
+        ("/runs/evidence/approve-sources", {"evidence": [{"title": "Source", "url": url}]}, "planning"),
         ("/runs/planning/approve-outline", {"plan": sample_plan.model_dump()}, "writing"),
         ("/runs/writing/regenerate-section", {"target_task_id": 1, "sections": sections}, "section_regeneration"),
         ("/runs/section_regeneration/approve-sections", {"sections": sections}, "finalizing"),
@@ -38,6 +39,11 @@ def test_review_lifecycle_over_http(tmp_path, monkeypatch, sample_plan):
         assert response.json()["phase"] == phase
         assert client.get(f"/runs/{phase}").json()["status"] == "completed"
     assert len(client.get("/runs").json()) == len(steps)
+    for markdown in ["No citation", f"`[Source]({url})`", f"![image]({url})", "[Other](https://other.example)"]:
+        edited = [dict(s, markdown=markdown) if s["task_id"] == 2 else s for s in sections]
+        rejected = client.post("/runs/writing/approve-sections", json={"sections": edited})
+        assert rejected.status_code == 422
+        assert "Section 2" in rejected.json()["detail"]
     for invalid in ([], sections[:-1], sections + sections[:1],
                     sections + [{"task_id": 999, "markdown": "Unknown"}],
                     [dict(sections[0], markdown="   "), *sections[1:]]):

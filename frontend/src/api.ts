@@ -11,7 +11,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     ...init
   });
   if (!response.ok) {
-    const detail = await response.text();
+    let detail = await response.text();
+    try {
+      const body = JSON.parse(detail);
+      if (typeof body?.detail === "string") detail = body.detail;
+    } catch { /* Non-JSON proxy errors already contain displayable text. */ }
     throw new Error(detail || `Request failed with ${response.status}`);
   }
   return response.json() as Promise<T>;

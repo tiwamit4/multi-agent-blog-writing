@@ -7,6 +7,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 import mimetypes
 import zipfile
+from markdown_it import MarkdownIt
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
@@ -349,4 +350,19 @@ def approve_sections(
 ) -> RunStartResponse:
     """Start final article assembly from human-approved section drafts."""
     state = _state_for_next_phase(run_id, "writing", "section_regeneration")
-    return _start_phase(finalizing_app, _reviewed_sections(state, payload.sections), "finalizing")
+    reviewed = _reviewed_sections(state, payload.sections)
+    parser = MarkdownIt("commonmark")
+    allowed = {parser.normalizeLink(item.url) for item in state.get("evidence", [])
+               if item.url.lower().startswith(("http://", "https://"))}
+    sections = dict(reviewed["sections"])
+    missing = []
+    for task in state["plan"].tasks:
+        if not task.requires_citations:
+            continue
+        links = {child.attrGet("href") for token in parser.parse(sections[task.id])
+                 for child in token.children or [] if child.type == "link_open"}
+        if not allowed.intersection(links):
+            missing.append(f"Section {task.id}: {task.title}")
+    if missing:
+        raise HTTPException(status_code=422, detail="Add an approved source link before finalizing: " + "; ".join(missing))
+    return _start_phase(finalizing_app, reviewed, "finalizing")

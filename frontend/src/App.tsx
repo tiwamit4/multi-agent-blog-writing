@@ -423,6 +423,21 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                     editReview({ sections: copy });
                   }}
                 />
+                <details>
+                  <summary>Approved sources{plan?.tasks.find(task => task.id === section.task_id)?.requires_citations ? " (citation required)" : ""}</summary>
+                  {!(run.current_state.evidence ?? []).some(item => /^https?:\/\//i.test(item.url)) &&
+                    <p className="caption">No approved sources. Reopen Evidence to add a source and generate a revised outline.</p>}
+                  {(run.current_state.evidence ?? []).filter(item => /^https?:\/\//i.test(item.url)).map((item, sourceIndex) =>
+                    <div className="section-title" key={sourceIndex}>
+                      <a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a>
+                      <button type="button" onClick={() => {
+                        const label = item.title.replace(/[\\\[\]]/g, "\\$&") || "Source";
+                        const citation = `[${label}](<${item.url.replace(/>/g, "%3E")}>)`;
+                        editReview({ sections: sections.map((s, i) => i === index
+                          ? { ...s, markdown: s.markdown.trimEnd() + "\n\n" + citation } : s) });
+                      }}>Insert citation</button>
+                    </div>)}
+                </details>
               </div>
             ))}
             <button className="primary" disabled={busy || isActive} onClick={() => void performAction(approveSectionsStep)}>
