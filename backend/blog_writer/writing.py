@@ -11,6 +11,7 @@ from .models import EvidenceItem, Plan, State, Task
 from .prompt import ORCHESTRATOR_SYSTEM_PROMPT, WORKER_SYSTEM_PROMPT
 from .structured import invoke_structured
 from .fallback import invoke_text
+from .trace import event
 
 
 def orchestrator_node(state: State) -> dict:
@@ -36,6 +37,9 @@ def orchestrator_node(state: State) -> dict:
     if forced_kind:
         plan.blog_kind = "news_roundup"
 
+    event(f"Outlined a {plan.blog_kind.replace('_', ' ')} with {len(plan.tasks)} sections.")
+    for task in plan.tasks:
+        event(f"Section {task.id}: {task.title[:120]} ({task.target_words} words; citations {'required' if task.requires_citations else 'optional'}).")
     return {"plan": plan}
 
 
@@ -43,6 +47,7 @@ def fanout(state: State):
     """Send one worker task per approved outline section."""
     if state["plan"] is None:
         raise ValueError("Cannot fan out writing tasks without a plan.")
+    event(f"Starting {len(state['plan'].tasks)} section writers in parallel.")
     return [
         Send("worker", worker_payload(state, task))
         for task in state["plan"].tasks
@@ -146,6 +151,7 @@ def worker_node(payload: dict) -> dict:
         for item in evidence[: config.WORKER_EVIDENCE_LIMIT]
     )
 
+    event(f"Writing section {task.id} with {len(evidence)} selected sources.")
     section_md = invoke_text(llm,
         [
             SystemMessage(content=WORKER_SYSTEM_PROMPT),

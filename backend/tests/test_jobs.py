@@ -3,6 +3,37 @@ from __future__ import annotations
 import threading
 import time
 from blog_writer.jobs import GraphJob
+from blog_writer.trace import event
+from concurrent.futures import ThreadPoolExecutor
+from contextvars import copy_context
+from langgraph.graph import StateGraph, START, END
+from typing import TypedDict
+
+
+class TraceState(TypedDict):
+    topic: str
+
+
+def test_graph_and_parallel_events_are_persisted_without_raw_state():
+    def scout(state):
+        with ThreadPoolExecutor() as pool:
+            pool.submit(copy_context().run, event, "test web search").result()
+        return {"topic": state["topic"]}
+
+    builder = StateGraph(TraceState)
+    builder.add_node("scout", scout)
+    builder.add_edge(START, "scout")
+    builder.add_edge("scout", END)
+    store = MemoryRunStore()
+    job = GraphJob(builder.compile(), {"topic": "private raw input"}, "discovery", store=store).start()
+    job._thread.join(timeout=5)
+    assert job.snapshot()["status"] == "completed"
+    logs = "\n".join(store.records[-1]["logs"])
+    assert "[Scout] test web search" in logs
+    assert "[Scout] Step started." in logs and "[Scout] Step finished." in logs
+    assert "private raw input" not in logs
+
+
 class MemoryRunStore:
     def __init__(self) -> None:
         self.records = []

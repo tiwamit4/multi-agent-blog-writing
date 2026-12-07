@@ -3,8 +3,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import time
+from contextvars import copy_context
+from .trace import event
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 from email.utils import parsedate_to_datetime
@@ -42,6 +45,8 @@ def _tavily_search(
 
     last_error: Exception | None = None
     for attempt in range(1, TAVILY_MAX_ATTEMPTS + 1):
+        label = f'Tavily {topic} search for "{ " ".join(query.split())[:200] }" (attempt {attempt} of {TAVILY_MAX_ATTEMPTS})'
+        event(f"Started {label}.")
         try:
             response = TavilyClient(api_key=api_key).search(
                 query=query,
@@ -81,9 +86,11 @@ def _tavily_search(
                         "score": float(result.get("score") or 0.0),
                     }
                 )
+            event(f"Found {len(out)} sources: {label}.")
             return out
         except Exception as error:
             last_error = error
+            event(f"Search failed: {label} ({type(error).__name__}).", level=logging.WARNING)
             if attempt < TAVILY_MAX_ATTEMPTS:
                 time.sleep(0.5 * (2 ** (attempt - 1)))
 
@@ -193,7 +200,7 @@ def research_node(state: State) -> dict:
 
     with ThreadPoolExecutor(max_workers=min(RESEARCH_WORKERS, max(1, len(queries)))) as pool:
         futures = {
-            pool.submit(_tavily_search, query, max_results, **search_options): query
+            pool.submit(copy_context().run, _tavily_search, query, max_results, **search_options): query
             for query in queries
         }
         for future in as_completed(futures):
@@ -238,6 +245,7 @@ def research_node(state: State) -> dict:
             "Evidence selector failed; using grounded raw search results. "
             f"Error: {str(error)[:300]}"
         )
+        event("selector unavailable; using grounded raw search results", logging.WARNING)
         pack = _fallback_evidence_from_raw(raw)
 
     evidence = _ground_evidence(raw, pack)

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import StudioMark from "./StudioMark";
+import ExecutionLogs from "./ExecutionLogs";
 import { cancelRun, deleteDiscoveryRun, getRun, listRuns, startDiscovery } from "./api";
 import type { DiscoveryIdea, RunSnapshot } from "./types";
 
@@ -135,7 +136,7 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
       {!run && !active && <p className="empty-state">Choose a technology or domain in the sidebar to discover article opportunities.</p>}
       {run && <><p className="caption">Status: {run.status} · Elapsed: {run.elapsed_seconds.toFixed(1)}s · LLM calls: {String(run.metrics.llm_calls ?? 0)}</p>
         <DiscoveryResults key={run.run_id} run={run} onWrite={onWrite} />
-        {!!run.logs.length && <details className="panel"><summary>Execution logs</summary><pre>{run.logs.slice(-20).join("\n\n")}</pre></details>}
+        {!!run.logs.length && <ExecutionLogs logs={run.logs} />}
       </>}
     </section>
   </main>;

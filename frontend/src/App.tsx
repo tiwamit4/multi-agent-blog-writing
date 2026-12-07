@@ -14,6 +14,7 @@ import {
 import DiscoveryWorkspace from "./DiscoveryWorkspace";
 import OutlineEditor from "./OutlineEditor";
 import StudioMark from "./StudioMark";
+import ExecutionLogs from "./ExecutionLogs";
 import { clearBlogDrafts, readDraft, saveDraft, type ReviewDraft } from "./reviewDrafts";
 import type { EvidenceItem, Plan, RunSnapshot, SectionDraft } from "./types";
 
@@ -473,10 +474,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
         )}
 
         {run?.logs?.length ? (
-          <details className="panel log-panel">
-            <summary>Execution logs</summary>
-            <pre>{run.logs.slice(-20).join("\n\n")}</pre>
-          </details>
+          <ExecutionLogs logs={run.logs} />
         ) : null}
       </section>
     </main>

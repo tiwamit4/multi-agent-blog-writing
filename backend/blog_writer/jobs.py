@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import json
+from datetime import datetime, timezone
 import logging
 import threading
 import time
@@ -11,6 +11,7 @@ from typing import Any
 from uuid import uuid4
 
 from .metrics import UsageMetricsCallback
+from .trace import job_sink, step_name
 from .persistence import RunStore, run_store
 
 
@@ -127,6 +128,7 @@ class GraphJob:
         """Stream graph updates, persist progress, and capture terminal status."""
         stream = None
         final_state = None
+        trace_token = job_sink.set(self._record_log)
         config = {
             "callbacks": [self.metrics],
             "configurable": {"thread_id": self.checkpoint_thread_id},
@@ -151,7 +153,7 @@ class GraphJob:
             stream = self.graph.stream(
                 stream_input,
                 config=config,
-                stream_mode=["updates", "values"],
+                stream_mode=["tasks", "updates", "values"],
             )
             for stream_kind, payload in stream:
                 if self.cancel_event.is_set():
@@ -162,7 +164,9 @@ class GraphJob:
                     return
 
                 with self._lock:
-                    if stream_kind == "values" and isinstance(payload, dict):
+                    if stream_kind == "tasks" and isinstance(payload, dict) and "input" in payload:
+                        self._record_log(f"[{step_name(payload.get('name'))}] Step started.")
+                    elif stream_kind == "values" and isinstance(payload, dict):
                         # Values events carry the latest full state snapshot.
                         self._current_state = payload
                         final_state = payload
@@ -171,9 +175,10 @@ class GraphJob:
                         for node in payload:
                             if not str(node).startswith("__"):
                                 self._node_counts[node] = self._node_counts.get(node, 0) + 1
-                        self._record_log(
-                            f"[updates] {json.dumps(payload, default=str)[:1200]}"
-                        )
+                                update = payload[node]
+                                counts = ", ".join(f"{k.replace('_', ' ')}: {len(v)}" for k, v in update.items()
+                                                   if isinstance(v, list)) if isinstance(update, dict) else ""
+                                self._record_log(f"[{step_name(node)}] Step finished." + (f" Returned {counts}." if counts else ""))
                 self._persist()
 
             if self.cancel_event.is_set():
@@ -189,17 +194,21 @@ class GraphJob:
                 self._result = final_state
                 self._current_state = final_state
                 self._status = "completed"
-                self._record_log("[final] received final state")
+                next_step = {"evidence": "Ready for source review.", "planning": "Ready for outline review.",
+                             "writing": "Ready for section review.", "section_regeneration": "Ready for section review.",
+                             "finalizing": "Article ready.", "discovery": "Discovery results ready."}
+                self._record_log("[Finished] " + next_step.get(self.phase, "Run complete."))
             self._persist()
         except Exception as error:
             with self._lock:
                 self._status = "failed"
                 self._error = str(error)
                 self._traceback = traceback.format_exc()
-                self._record_log(f"[error] {error}", level=logging.ERROR)
+                self._record_log(f"[error] job failed: {type(error).__name__}", level=logging.ERROR)
             logger.debug("Graph job traceback", exc_info=True)
             self._persist()
         finally:
+            job_sink.reset(trace_token)
             if stream is not None and hasattr(stream, "close"):
                 try:
                     stream.close()
@@ -211,8 +220,10 @@ class GraphJob:
 
     def _record_log(self, message: str, *, level: int = logging.INFO) -> None:
         """Store a UI/database event and mirror it to the terminal logger."""
-        self._logs.append(message)
-        logger.log(level, "[%s:%s] %s", self.id, self.phase, message)
+        with self._lock:
+            stamp = datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+            self._logs.append(f"{stamp} {logging.getLevelName(level)} [{self.phase}] {message}")
+            logger.log(level, "[%s:%s] %s", self.id, self.phase, message)
 
     def _persist(self) -> None:
         """Persist the latest snapshot into the run registry table."""

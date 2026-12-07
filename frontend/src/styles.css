@@ -41,6 +41,10 @@ textarea { resize: vertical; line-height: 1.5; }
 .source-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: .5rem; }
 .outline-form { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .review-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.execution-trace { max-height: 32rem; overflow: auto; }
+.log-filter { display: flex; align-items: center; margin: 1rem 0; }
+.execution-trace table { min-width: 34rem; }
+.execution-trace th { position: sticky; top: 0; }
 .form-columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 1rem; }
 .task-editor { border: 1px solid var(--border); border-radius: 8px; padding: 1rem; }
 .task-editor > * + * { margin-top: .75rem; }

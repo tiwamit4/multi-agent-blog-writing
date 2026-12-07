@@ -8,6 +8,8 @@ from langchain_core.messages import HumanMessage
 from pydantic import ValidationError
 
 from .prompt import STRUCTURED_RETRY_PROMPT
+import config
+from .trace import operation, model_task
 from .fallback import TRANSIENT_GROQ_ERRORS, gemini_text
 
 
@@ -22,7 +24,8 @@ def _json_rejected(error: BadRequestError) -> bool:
 def invoke_structured(client, schema, messages):
     """Try strict output first, then request plain JSON with local schema validation."""
     try:
-        return client.with_structured_output(schema, method="json_schema", strict=True).invoke(messages)
+        with operation(f"ask Groq ({config.GROQ_MODEL}) to {model_task(schema)}"):
+            return client.with_structured_output(schema, method="json_schema", strict=True).invoke(messages)
     except TRANSIENT_GROQ_ERRORS:
         return gemini_text(messages, schema)
     except BadRequestError as error:
@@ -33,7 +36,8 @@ def invoke_structured(client, schema, messages):
 
     retry = HumanMessage(content=STRUCTURED_RETRY_PROMPT + json.dumps(schema.model_json_schema()))
     try:
-        return client.with_structured_output(schema, method="json_mode").invoke([*messages, retry])
+        with operation(f"ask Groq ({config.GROQ_MODEL}) to {model_task(schema)} again because the first response did not match the required format"):
+            return client.with_structured_output(schema, method="json_mode").invoke([*messages, retry])
     except TRANSIENT_GROQ_ERRORS:
         return gemini_text(messages, schema)
     except BadRequestError as error:

@@ -1,7 +1,6 @@
 """Gemini backup for text requests after retryable Groq failures."""
 
 import json
-import logging
 import os
 
 from google import genai
@@ -11,13 +10,18 @@ from langchain_core.messages import SystemMessage
 
 import config
 from .prompt import STRUCTURED_RETRY_PROMPT
+from .trace import operation, model_task
 
 TRANSIENT_GROQ_ERRORS = (APIConnectionError, InternalServerError, RateLimitError)
 
 
 def gemini_text(messages, schema=None):
     """Preserve system instructions separately from topic and evidence data."""
-    logging.getLogger(__name__).warning("Using Gemini text fallback: %s", config.GEMINI_TEXT_FALLBACK_MODEL)
+    with operation(f"use backup model Gemini ({config.GEMINI_TEXT_FALLBACK_MODEL}) to {model_task(schema) if schema else 'write the section'}"):
+        return _gemini_response(messages, schema)
+
+
+def _gemini_response(messages, schema):
     instructions = [m.content for m in messages if isinstance(m, SystemMessage)]
     contents = [m.content for m in messages if not isinstance(m, SystemMessage)]
     if schema is not None:
@@ -38,6 +42,7 @@ def gemini_text(messages, schema=None):
 
 def invoke_text(client, messages):
     try:
-        return client.invoke(messages).content.strip()
+        with operation(f"ask Groq ({config.GROQ_MODEL}) to write the section"):
+            return client.invoke(messages).content.strip()
     except TRANSIENT_GROQ_ERRORS:
         return gemini_text(messages)

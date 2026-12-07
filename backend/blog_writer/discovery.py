@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from contextvars import copy_context
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, timedelta
 from typing import TypedDict
@@ -94,6 +95,7 @@ def trend_scout_node(state: DiscoveryState) -> dict:
     with ThreadPoolExecutor(max_workers=min(RESEARCH_WORKERS, len(queries))) as pool:
         futures = {
             pool.submit(
+                copy_context().run,
                 _tavily_search,
                 query,
                 config.MAX_RESULTS_PER_QUERY,

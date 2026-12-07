@@ -15,6 +15,7 @@ from config import ENABLE_ARTICLE_IMAGES, GEMINI_IMAGE_MODEL
 
 from .clients import llm
 from .structured import invoke_structured
+from .trace import event, operation
 from .models import GlobalImagePlan, State
 from .paths import (
     atomic_write_bytes,
@@ -63,6 +64,7 @@ def decide_images(state: State) -> dict:
     """Ask whether images are useful and return placeholder-enhanced markdown."""
     merged_md = state["merged_md"]
     if not ENABLE_ARTICLE_IMAGES:
+        event("image planning skipped: disabled in config")
         return {"md_with_placeholders": merged_md, "image_specs": []}
     plan = state["plan"]
     if plan is None:
@@ -200,16 +202,14 @@ def generate_and_place_images(state: State) -> dict:
 
         if not output_path.exists():
             try:
-                image_bytes = _gemini_generate_image_bytes(
-                    spec["prompt"],
-                    spec["size"],
-                    spec["quality"],
-                )
+                with operation(f"image Gemini/{GEMINI_IMAGE_MODEL} | {filename}"):
+                    image_bytes = _gemini_generate_image_bytes(spec["prompt"], spec["size"], spec["quality"])
                 atomic_write_bytes(output_path, image_bytes)
             except Exception as error:
                 logging.getLogger(__name__).warning("Skipping article image %s (%s)", filename, type(error).__name__)
                 markdown = markdown.replace(placeholder, "")
                 if getattr(error, "code", None) == 429:
+                    event("image quota reached; skipping remaining images", level=logging.WARNING)
                     for remaining in image_specs:
                         markdown = markdown.replace(remaining["placeholder"], "")
                     break
