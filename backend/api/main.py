@@ -5,9 +5,9 @@ from __future__ import annotations
 from io import BytesIO
 from pathlib import Path, PurePosixPath
 from typing import Any
+from uuid import uuid4
 import mimetypes
 import zipfile
-from markdown_it import MarkdownIt
 
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
@@ -25,6 +25,7 @@ from blog_writer.graph import (
 )
 from blog_writer.jobs import GraphJob, TERMINAL_JOB_STATUSES
 from blog_writer.persistence import run_store
+from blog_writer.section_markdown import has_section_body, section_parser
 from blog_writer.paths import IMAGES_ROOT, RUNS_ROOT, is_within, safe_slug
 from blog_writer.blog_deletion import (
     BlogDeleteConflictError,
@@ -43,6 +44,7 @@ from .schemas import (
     OutlineApprovalRequest,
     RegenerateSectionRequest,
     RunSnapshotResponse,
+    RunProgressResponse,
     RunStartResponse,
     SectionsApprovalRequest,
     SectionDraft,
@@ -132,7 +134,10 @@ def _state_for_next_phase(run_id: str, *allowed_phases: str) -> dict[str, Any]:
 
 def _start_phase(graph: Any, state: dict[str, Any], phase: str) -> RunStartResponse:
     """Start a graph phase and remember it for live polling."""
-    job = GraphJob(graph, state, phase).start()
+    run_id = uuid4().hex
+    if phase == "finalizing":
+        state = {**state, "article_version_id": run_id}
+    job = GraphJob(graph, state, phase, run_id=run_id).start()
     ACTIVE_JOBS[job.id] = job
     snapshot = job.snapshot()
     return RunStartResponse(
@@ -153,7 +158,7 @@ def start_evidence_run(payload: StartEvidenceRequest) -> RunStartResponse:
     """Start routing plus optional research for a new blog topic."""
     return _start_phase(
         evidence_app,
-        initial_state(payload.topic, payload.as_of, payload.recency_days),
+        initial_state(payload.topic, payload.as_of, payload.recency_days, payload.research_mode),
         "evidence",
     )
 
@@ -188,6 +193,24 @@ def get_run(run_id: str) -> RunSnapshotResponse:
     return _get_snapshot(run_id)
 
 
+@app.get("/runs/{run_id}/progress", response_model=RunProgressResponse)
+def get_progress(run_id: str, after: int = Query(0, ge=0)) -> RunProgressResponse:
+    """Fetch status and new log entries without sending draft content."""
+    job = ACTIVE_JOBS.get(run_id)
+    if job is not None:
+        return RunProgressResponse(**job.progress(after))
+    record = run_store.get_run(run_id)
+    if record is None:
+        raise HTTPException(status_code=404, detail="Run not found.")
+    logs = record["logs"]
+    offset = after if after <= len(logs) else 0
+    return RunProgressResponse(
+        run_id=run_id, phase=record["phase"], status=record["status"],
+        elapsed_seconds=record.get("elapsed_seconds", 0), error=record.get("error"),
+        log_offset=offset, logs=logs[offset:], metrics=record["metrics"],
+    )
+
+
 def _final_article(run_id: str) -> tuple[dict[str, Any], str, Path]:
     """Find a completed article and its own image directory."""
     record = run_store.get_run(run_id)
@@ -201,6 +224,11 @@ def _final_article(run_id: str) -> tuple[dict[str, Any], str, Path]:
     plan = state.get("plan")
     title = getattr(plan, "blog_title", None) or state.get("topic") or "blog"
     images_dir = IMAGES_ROOT / safe_slug(title) / blog_id
+    version = state.get("article_version_id")
+    if version:
+        if version != run_id or not version.isascii() or not version.isalnum():
+            raise HTTPException(status_code=404, detail="Completed article version not found.")
+        images_dir /= version
     return state, markdown, images_dir
 
 
@@ -209,12 +237,10 @@ def get_article_image(run_id: str, path: str = Query(...)) -> FileResponse:
     """Serve an image referenced by this article, confined to its image folder."""
     _, _, images_dir = _final_article(run_id)
     source = PurePosixPath(path)
-    if source.is_absolute() or ".." in source.parts or len(source.parts) < 5:
+    expected = ("output", "images", *images_dir.relative_to(IMAGES_ROOT).parts)
+    if source.parts[:-1] != expected or source.name == ".." or "\\" in path or ":" in path or not is_within(images_dir, IMAGES_ROOT):
         raise HTTPException(status_code=404, detail="Image not found.")
-    expected_prefix = ("output", "images", images_dir.parent.name, images_dir.name)
-    if source.parts[:4] != expected_prefix:
-        raise HTTPException(status_code=404, detail="Image not found.")
-    image = images_dir.joinpath(*source.parts[4:])
+    image = images_dir / source.name
     mime, _ = mimetypes.guess_type(image.name)
     if mime not in {"image/png", "image/jpeg", "image/webp", "image/gif"} or not is_within(image, images_dir) or not image.is_file():
         raise HTTPException(status_code=404, detail="Image not found.")
@@ -231,10 +257,10 @@ def download_article_bundle(run_id: str) -> StreamingResponse:
     with zipfile.ZipFile(buffer, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(f"{slug}.md", markdown)
         if images_dir.is_dir() and is_within(images_dir, IMAGES_ROOT):
-            for image in sorted(images_dir.rglob("*")):
+            for image in sorted(images_dir.iterdir()):
                 mime, _ = mimetypes.guess_type(image.name)
                 if image.is_file() and is_within(image, images_dir) and mime in {"image/png", "image/jpeg", "image/webp", "image/gif"}:
-                    archive.write(image, arcname=f"output/images/{images_dir.parent.name}/{images_dir.name}/{image.relative_to(images_dir).as_posix()}")
+                    archive.write(image, arcname=f"output/images/{image.relative_to(IMAGES_ROOT).as_posix()}")
     buffer.seek(0)
     return StreamingResponse(buffer, media_type="application/zip", headers={
         "Content-Disposition": f'attachment; filename="{slug}_bundle.zip"',
@@ -305,7 +331,7 @@ def approve_outline(
     return _start_phase(writing_app, _state_with_plan(state, payload.plan), "writing")
 
 
-def _reviewed_sections(state: dict, drafts: list[SectionDraft]) -> dict:
+def _reviewed_sections(state: dict, drafts: list[SectionDraft], *, allow_blank: bool = False) -> dict:
     expected = {task.id for task in state["plan"].tasks}
     seen: set[int] = set()
     issues = []
@@ -314,7 +340,7 @@ def _reviewed_sections(state: dict, drafts: list[SectionDraft]) -> dict:
             issues.append(f"Duplicate section {draft.task_id}.")
         if draft.task_id not in expected:
             issues.append(f"Unknown section {draft.task_id}.")
-        if not draft.markdown.strip():
+        if not allow_blank and not draft.markdown.strip():
             issues.append(f"Section {draft.task_id} is blank.")
         seen.add(draft.task_id)
     if expected - seen:
@@ -332,7 +358,8 @@ def regenerate_section(
     """Regenerate one section draft while preserving reviewed edits."""
     state = _state_for_next_phase(run_id, "writing", "section_regeneration")
     if payload.sections is not None:
-        state = _reviewed_sections(state, payload.sections)
+        state = _reviewed_sections(state, payload.sections, allow_blank=True)
+    state.pop("section_regeneration_warning", None)
     if not any(task.id == payload.target_task_id for task in state["plan"].tasks):
         raise HTTPException(status_code=422, detail="Unknown section selected for regeneration.")
     state["target_task_id"] = payload.target_task_id
@@ -351,18 +378,20 @@ def approve_sections(
     """Start final article assembly from human-approved section drafts."""
     state = _state_for_next_phase(run_id, "writing", "section_regeneration")
     reviewed = _reviewed_sections(state, payload.sections)
-    parser = MarkdownIt("commonmark")
-    allowed = {parser.normalizeLink(item.url) for item in state.get("evidence", [])
+    allowed = {section_parser.normalizeLink(item.url) for item in state.get("evidence", [])
                if item.url.lower().startswith(("http://", "https://"))}
     sections = dict(reviewed["sections"])
-    missing = []
+    issues = []
     for task in state["plan"].tasks:
-        if not task.requires_citations:
-            continue
-        links = {child.attrGet("href") for token in parser.parse(sections[task.id])
-                 for child in token.children or [] if child.type == "link_open"}
-        if not allowed.intersection(links):
-            missing.append(f"Section {task.id}: {task.title}")
-    if missing:
-        raise HTTPException(status_code=422, detail="Add an approved source link before finalizing: " + "; ".join(missing))
+        tokens = section_parser.parse(sections[task.id])
+        label = f"Section {task.id} ({task.title})"
+        if not has_section_body(tokens):
+            issues.append(f"{label} needs draft text. Regenerate it or add the section body.")
+        if task.requires_citations:
+            links = {child.attrGet("href") for token in tokens for child in token.children or []
+                     if child.type == "link_open"}
+            if not allowed.intersection(links):
+                issues.append(f"{label} needs an approved citation that supports its text.")
+    if issues:
+        raise HTTPException(status_code=422, detail=" ".join(issues))
     return _start_phase(finalizing_app, reviewed, "finalizing")

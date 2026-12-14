@@ -30,12 +30,19 @@ export type Plan = {
 export type SectionDraft = {
   task_id: number;
   markdown: string;
+  claim_reviews?: Record<string, ClaimStatus>;
 };
+
+export type ClaimStatus = "verified" | "needs-evidence";
+export type ResearchMode = "auto" | "always" | "never";
 
 export type RunState = {
   blog_id?: string;
+  article_version_id?: string;
   seed_topic?: string;
   as_of?: string;
+  research_mode?: ResearchMode;
+  requested_recency_days?: number | null;
   discovery_queries?: string[];
   discovery_errors?: string[];
   ranked_ideas?: DiscoveryIdea[];
@@ -46,6 +53,7 @@ export type RunState = {
   evidence?: EvidenceItem[];
   plan?: Plan | null;
   sections?: [number, string][];
+  section_regeneration_warning?: string;
   final?: string;
 };
 
@@ -77,4 +85,6 @@ export type RunSnapshot = {
   logs: string[];
   metrics: Record<string, unknown>;
 };
+
+export type RunProgress = Omit<RunSnapshot, "current_state" | "node_counts"> & { log_offset: number };
 

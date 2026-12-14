@@ -10,7 +10,7 @@ import config
 from .models import EvidenceItem, Plan
 
 
-def initial_state(topic: str, as_of: date, recency_days: int = 7) -> dict[str, Any]:
+def initial_state(topic: str, as_of: date, recency_days: int | None = None, research_mode: str = "auto") -> dict[str, Any]:
     """Create a fresh graph state for a new blog run."""
     return {
         "topic": topic.strip(),
@@ -23,7 +23,9 @@ def initial_state(topic: str, as_of: date, recency_days: int = 7) -> dict[str, A
         "evidence": [],
         "plan": None,
         "as_of": as_of.isoformat(),
-        "recency_days": recency_days,
+        "recency_days": recency_days or 7,
+        "requested_recency_days": recency_days,
+        "research_mode": research_mode,
         "sections": [],
         "target_task_id": None,
         "merged_md": "",
@@ -37,6 +39,7 @@ def initial_state(topic: str, as_of: date, recency_days: int = 7) -> dict[str, A
 def reset_article_fields(state: dict[str, Any]) -> dict[str, Any]:
     """Clear generated article fields while preserving sections and task selection."""
     updated = dict(state)
+    updated.pop("article_version_id", None)
     updated.update({
         "merged_md": "",
         "md_with_placeholders": "",
@@ -50,6 +53,7 @@ def reset_article_fields(state: dict[str, Any]) -> dict[str, Any]:
 def reset_downstream_fields(state: dict[str, Any]) -> dict[str, Any]:
     """Clear derived article fields and any previous regeneration selection."""
     updated = reset_article_fields(state)
+    updated.pop("section_regeneration_warning", None)
     updated["target_task_id"] = None
     return updated
 

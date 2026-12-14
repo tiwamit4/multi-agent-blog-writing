@@ -96,7 +96,9 @@ Run the React frontend:
 
 Set API_BASE_URL in frontend/.env before bun run dev if the API is not running at http://127.0.0.1:8000. Bun's native server in frontend/server.ts bundles React and proxies /api/* requests to this backend.
 
-Generated Markdown files are saved under output/runs/<run-id>/article.md, so blogs with the same title cannot overwrite one another. Each run stores its images separately under output/images/<blog-slug>/<run-id>/.
+New finalizations save Markdown under output/runs/<blog-id>/<finalization-run-id>/article.md and images under output/images/<blog-slug>/<blog-id>/<finalization-run-id>/. Older runs still use their original locations.
+
+Blog Writer supports Auto, Always search, and No web search. An explicit freshness window applies whenever research runs. During section review, Claim review flags likely numbers, quotes, and comparisons for human review next to approved source excerpts. Review marks are saved in the browser for that draft; they are not automatic fact checks or an approval requirement.
 
 The Persistent runs panel lists recent SQLite-backed operations. Completed runs can be reopened. The database stores the plan, evidence, completed sections, metrics, logs, elapsed time, errors, and run status.
 
@@ -159,4 +161,4 @@ Research is skipped for evergreen topics. For research-enabled topics, Tavily fa
 
 Images are not generated
 
-Confirm that GOOGLE_API_KEY is configured. Failed images are omitted from the article. Set ENABLE_ARTICLE_IMAGES to False in backend/config.py to skip image planning and generation.
+Image planning and generation are currently disabled. To re-enable them, set ENABLE_ARTICLE_IMAGES to True in backend/config.py, confirm that GOOGLE_API_KEY is configured, and restart the backend. Failed images are omitted from the article.

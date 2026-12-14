@@ -3,11 +3,33 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from groq import BadRequestError, RateLimitError
+from langchain_core.messages import AIMessage
 
-from blog_writer.fallback import invoke_text
+from blog_writer.fallback import EmptyTextError, invoke_text
 
 from blog_writer.models import Plan
 from blog_writer.structured import invoke_structured
+
+
+@pytest.mark.parametrize("content", [" \n", "##", "## Title only", [{"type": "reasoning", "reasoning": "thinking only"}]])
+def test_missing_groq_section_body_uses_backup_model(monkeypatch, content):
+    client = Mock()
+    client.invoke.return_value = AIMessage(content=content)
+    draft = "## Recovered draft\n\nThe section now has body text."
+    backup = Mock(return_value=draft)
+    monkeypatch.setattr("blog_writer.fallback.gemini_text", backup)
+
+    assert invoke_text(client, []) == draft
+    backup.assert_called_once_with([])
+
+
+def test_heading_only_backup_is_not_accepted_as_draft(monkeypatch):
+    client = Mock()
+    client.invoke.return_value = AIMessage(content="##")
+    monkeypatch.setattr("blog_writer.fallback.gemini_text", lambda messages: "## Also incomplete")
+
+    with pytest.raises(EmptyTextError, match="Gemini fallback"):
+        invoke_text(client, [])
 
 
 def test_rate_limit_switches_both_text_and_structured_calls(monkeypatch, sample_plan):

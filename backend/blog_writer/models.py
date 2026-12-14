@@ -192,10 +192,14 @@ class State(TypedDict):
     plan: Optional[Plan]
     as_of: str
     recency_days: int
+    research_mode: str
+    requested_recency_days: Optional[int]
     sections: Annotated[List[tuple[int, str]], merge_sections]
     target_task_id: Optional[int]
+    section_regeneration_warning: str
     merged_md: str
     md_with_placeholders: str
     image_specs: List[dict]
     artifact_path: str
+    article_version_id: str
     final: str

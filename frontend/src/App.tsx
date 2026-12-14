@@ -15,10 +15,10 @@ import DiscoveryWorkspace from "./DiscoveryWorkspace";
 import OutlineEditor from "./OutlineEditor";
 import StudioMark from "./StudioMark";
 import ExecutionLogs from "./ExecutionLogs";
+import ClaimReview from "./ClaimReview";
+import { terminalStatuses, useRunProgress } from "./useRunProgress";
 import { clearBlogDrafts, readDraft, saveDraft, type ReviewDraft } from "./reviewDrafts";
-import type { EvidenceItem, Plan, RunSnapshot, SectionDraft } from "./types";
-
-const terminalStatuses = new Set(["completed", "cancelled", "failed", "interrupted"]);
+import type { EvidenceItem, Plan, ResearchMode, RunSnapshot, SectionDraft } from "./types";
 
 export function groupBlogRuns(runs: RunSnapshot[]) {
   const groups = new Map<string, RunSnapshot[]>();
@@ -35,11 +35,12 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
-function sectionDraftsFromRun(run: RunSnapshot | null): SectionDraft[] {
-  return (run?.current_state.sections ?? []).map(([taskId, markdown]) => ({
-    task_id: taskId,
-    markdown
-  }));
+export function sectionDraftsFromRun(run: RunSnapshot, saved: SectionDraft[] = []): SectionDraft[] {
+  const drafts = new Map((run.current_state.sections ?? []).map(([task_id, markdown]) =>
+    [task_id, { task_id, markdown }] as const));
+  for (const draft of saved) drafts.set(draft.task_id, draft);
+  return run.current_state.plan?.tasks.map(({ id }) => drafts.get(id) ?? { task_id: id, markdown: "" })
+    ?? Array.from(drafts.values());
 }
 
 export default function App() {
@@ -64,9 +65,12 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   const [busy, setBusy] = useState(false);
   const [topic, setTopic] = useState("");
   const [asOf, setAsOf] = useState(today());
+  const [researchMode, setResearchMode] = useState<ResearchMode>("auto");
+  const [researchDays, setResearchDays] = useState("");
   const [runId, setRunId] = useState("");
   const [run, setRun] = useState<RunSnapshot | null>(null);
   const [error, setError] = useState("");
+  const [approvalError, setApprovalError] = useState("");
   const [pollError, setPollError] = useState("");
   const hydratedRunId = useRef<string | null>(null);
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
@@ -112,7 +116,11 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     setRun(snapshot);
     setRunId(snapshot.run_id);
     setTopic(snapshot.current_state.topic ?? "");
+    setAsOf(snapshot.current_state.as_of ?? today());
+    setResearchMode(snapshot.current_state.research_mode ?? "auto");
+    setResearchDays(snapshot.current_state.requested_recency_days?.toString() ?? "");
     setError("");
+    setApprovalError("");
     setPollError("");
   }
 
@@ -139,28 +147,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     if (runId) {
       try { sessionStorage.setItem("blog-writer:last-review", runId); } catch { /* Optional tab restoration. */ }
     }
-    if (!runId) return;
-    if (run?.run_id === runId && terminalStatuses.has(run.status)) return;
-    let stopped = false;
-
-    async function poll() {
-      try {
-        const snapshot = await getRun(runId);
-        if (stopped) return;
-        setRun(snapshot);
-        setPollError("");
-      } catch (err) {
-        if (!stopped) setPollError(err instanceof Error ? err.message : String(err));
-      }
-    }
-
-    poll();
-    const timer = window.setInterval(poll, 1500);
-    return () => {
-      stopped = true;
-      window.clearInterval(timer);
-    };
-  }, [runId, run?.run_id, run?.status]);
+  }, [runId]);
+  useRunProgress(runId, !isActive, setRun, setPollError);
 
   useEffect(() => {
     if (!run || run.status !== "completed" || hydratedRunId.current === run.run_id) return;
@@ -178,7 +166,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
       setPlanJson(draft && "planJson" in draft ? draft.planJson : JSON.stringify(run.current_state.plan, null, 2));
     }
     if (["writing", "section_regeneration"].includes(run.phase)) {
-      setSections(draft && "sections" in draft ? draft.sections : sectionDraftsFromRun(run));
+      setSections(sectionDraftsFromRun(run, draft && "sections" in draft ? draft.sections : undefined));
     }
   }, [run]);
 
@@ -197,6 +185,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
 
   async function performAction(action: () => Promise<void>) {
     setError("");
+    setApprovalError("");
     setBusy(true);
     try {
       await action();
@@ -210,7 +199,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
       setError("Enter a topic first.");
       return;
     }
-    const result = await startEvidence(topic.trim(), asOf);
+    const result = await startEvidence(topic.trim(), asOf, researchMode,
+      researchMode !== "never" && researchDays !== "" ? Number(researchDays) : null);
     setEvidence([]); setPlanJson(""); setSections([]);
     setRun(null);
     setPollError("");
@@ -241,10 +231,14 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   }
 
   async function approveSectionsStep() {
-    const result = await approveSections(runId, sections);
-    setRun(null);
-    setPollError("");
-    setRunId(result.run_id);
+    try {
+      const result = await approveSections(runId, sections);
+      setRun(null);
+      setPollError("");
+      setRunId(result.run_id);
+    } catch (err) {
+      setApprovalError(err instanceof Error ? err.message : String(err));
+    }
   }
 
   const brief = <form className="topic-brief" onSubmit={event => {
@@ -253,10 +247,15 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   }}>
     <label>Topic<textarea required value={topic} onChange={event => setTopic(event.target.value)}
       rows={4} placeholder="What would you like to write about?" /></label>
-    <div className="brief-actions"><label>As-of date<input required value={asOf} type="date"
-      onChange={event => setAsOf(event.target.value)} /></label>
-      <button type="submit" className="primary" disabled={isActive || busy || !topic.trim()}>Gather evidence</button>
+    <div className="form-columns">
+      <label>As-of date<input required value={asOf} type="date" onChange={event => setAsOf(event.target.value)} /></label>
+      <label>Web research<select value={researchMode} onChange={event => setResearchMode(event.target.value as ResearchMode)}>
+        <option value="auto">Auto</option><option value="always">Always search</option><option value="never">No web search</option>
+      </select></label>
+      <label>Freshness (days)<input type="number" min={1} max={365} step={1} placeholder="Auto"
+        value={researchDays} disabled={researchMode === "never"} onChange={event => setResearchDays(event.target.value)} /></label>
     </div>
+    <div><button type="submit" className="primary" disabled={isActive || busy || !topic.trim()}>Gather evidence</button></div>
   </form>;
 
   return (
@@ -273,7 +272,10 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           <h3>Past blogs</h3>
           {savedRuns.some(item => item.current_state.final) ? savedRuns.filter(item => item.current_state.final).map(item => (
             <div className="saved-blog-row" key={item.run_id}>
-              <button className="history-item" disabled={isActive || busy} onClick={() => openRun(item)}>{item.current_state.plan?.blog_title ?? item.current_state.topic ?? "Saved blog"}</button>
+              <button className="history-item" disabled={isActive || busy} onClick={() => openRun(item)}>
+                {item.current_state.plan?.blog_title ?? item.current_state.topic ?? "Saved blog"}
+                {item.current_state.article_version_id && <small>Version {item.current_state.article_version_id.slice(0, 8)}</small>}
+              </button>
               <button className="delete-button" type="button" aria-label={`Delete ${item.current_state.plan?.blog_title ?? item.current_state.topic ?? "saved blog"}`} disabled={isActive || busy} onClick={() => void removeBlog(item)}>Delete</button>
             </div>
           )) : <p className="caption">No saved blogs found.</p>}
@@ -407,6 +409,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
             <header>
               <h2>Human Section Review</h2>
             </header>
+            {run.current_state.section_regeneration_warning &&
+              <p role="status">{run.current_state.section_regeneration_warning}</p>}
             {sections.map((section, index) => (
               <div className="section-editor" key={section.task_id}>
                 <div className="section-title">
@@ -416,6 +420,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                   </button>
                 </div>
                 <textarea
+                  aria-label={tasksById.get(section.task_id) ?? `Section ${section.task_id}`}
+                  placeholder="No draft yet. Regenerate or write this section."
                   value={section.markdown}
                   rows={10}
                   onChange={(event) => {
@@ -439,9 +445,13 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                       }}>Insert citation</button>
                     </div>)}
                 </details>
+                <ClaimReview section={section} sources={run.current_state.evidence ?? []}
+                  onChange={updated => editReview({ sections: sections.map((s, i) => i === index ? updated : s) })} />
               </div>
             ))}
-            <button className="primary" disabled={busy || isActive} onClick={() => void performAction(approveSectionsStep)}>
+            {approvalError && <p role="alert" className="notice error">{approvalError}</p>}
+            <button className="primary" disabled={busy || isActive || !sections.length || sections.some(s => !s.markdown.trim())}
+              onClick={() => void performAction(approveSectionsStep)}>
               4. Approve sections and build final article
             </button>
           </section>

@@ -18,7 +18,10 @@ export function readDraft(storage: Storage, blogId: string, runId: string): Revi
       return { evidence: draft.evidence };
     }
     if (Array.isArray(draft.sections) && draft.sections.every(s => record(s) &&
-      Number.isInteger(s.task_id) && typeof s.markdown === "string")) return { sections: draft.sections };
+      Number.isInteger(s.task_id) && typeof s.markdown === "string" && (s.claim_reviews === undefined ||
+        (record(s.claim_reviews) && Object.values(s.claim_reviews).every(v => v === "verified" || v === "needs-evidence"))))) {
+      return { sections: draft.sections };
+    }
     if (typeof draft.planJson === "string" && editablePlan(JSON.parse(draft.planJson))) return { planJson: draft.planJson };
   }
   throw new Error("Invalid stored review draft");

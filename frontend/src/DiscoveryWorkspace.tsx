@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 import StudioMark from "./StudioMark";
 import ExecutionLogs from "./ExecutionLogs";
-import { cancelRun, deleteDiscoveryRun, getRun, listRuns, startDiscovery } from "./api";
+import { cancelRun, deleteDiscoveryRun, listRuns, startDiscovery } from "./api";
+import { terminalStatuses, useRunProgress } from "./useRunProgress";
 import type { DiscoveryIdea, RunSnapshot } from "./types";
-
-const terminal = new Set(["completed", "failed", "cancelled", "interrupted"]);
 
 export function discoveryPrompt(idea: DiscoveryIdea) {
   return idea.title;
@@ -63,24 +62,14 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
   const [pollError, setPollError] = useState("");
   const [historyError, setHistoryError] = useState("");
   const [busy, setBusy] = useState(false);
-  const active = Boolean(runId && (!run || !terminal.has(run.status)));
+  const active = Boolean(runId && (run?.run_id !== runId || !terminalStatuses.has(run.status)));
 
   async function refreshHistory() {
     try { setHistory((await listRuns()).filter(item => item.phase === "discovery")); setHistoryError(""); }
     catch { setHistoryError("Could not load discovery history. Check the API connection."); }
   }
   useEffect(() => { void refreshHistory(); }, [run?.status]);
-  useEffect(() => {
-    if (!runId || (run?.run_id === runId && terminal.has(run.status))) return;
-    let stopped = false;
-    async function poll() {
-      try { const next = await getRun(runId); if (!stopped) { setRun(next); setPollError(""); } }
-      catch (error) { if (!stopped) setPollError(error instanceof Error ? error.message : String(error)); }
-    }
-    void poll();
-    const timer = setInterval(poll, 1500);
-    return () => { stopped = true; clearInterval(timer); };
-  }, [runId, run?.run_id, run?.status]);
+  useRunProgress(runId, !active, setRun, setPollError);
 
   async function act(action: () => Promise<void>) {
     setError(""); setBusy(true);
@@ -122,7 +111,7 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
           setSelectedHistoryId(item.run_id);
           setRunId(item.run_id); setRun(item); setSeed(item.current_state.seed_topic ?? ""); setDate(item.current_state.as_of ?? date); setError(""); setPollError("");
         }}>{item.current_state.seed_topic ?? "Topic discovery"}<small>{item.status}</small></button>
-          {selectedHistoryId === item.run_id && terminal.has(item.status) && <button className="delete-button" disabled={busy || active}
+          {selectedHistoryId === item.run_id && terminalStatuses.has(item.status) && <button className="delete-button" disabled={busy || active}
             aria-label={`Delete discovery run for ${item.current_state.seed_topic ?? item.run_id}`}
             onClick={() => void removeDiscovery(item)}>Delete</button>}
         </div>)}

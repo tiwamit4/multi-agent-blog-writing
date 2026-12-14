@@ -190,10 +190,10 @@ def research_node(state: State) -> dict:
     raw: List[dict] = []
     errors: List[str] = []
     search_options = {}
-    if state.get("mode") == "open_book":
+    if state.get("mode") == "open_book" or state.get("requested_recency_days") or state.get("research_mode") == "always":
         as_of = date.fromisoformat(state["as_of"])
         search_options = {
-            "topic": "news",
+            "topic": "news" if state.get("mode") == "open_book" else "general",
             "start_date": (as_of - timedelta(days=int(state["recency_days"]))).isoformat(),
             "end_date": as_of.isoformat(),
         }

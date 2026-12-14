@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import date
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -16,7 +16,8 @@ class StartEvidenceRequest(BaseModel):
 
     topic: str = Field(..., min_length=1)
     as_of: date = Field(default_factory=date.today)
-    recency_days: int = Field(default=7, ge=1, le=365)
+    recency_days: int | None = Field(default=None, ge=1, le=365)
+    research_mode: Literal["auto", "always", "never"] = "auto"
 
 
 class StartDiscoveryRequest(BaseModel):
@@ -40,7 +41,7 @@ class SectionDraft(BaseModel):
     """One human-reviewed section draft for approval or regeneration."""
 
     task_id: int = Field(..., gt=0)
-    markdown: str = Field(..., min_length=1)
+    markdown: str
 
 
 class EvidenceApprovalRequest(BaseModel):
@@ -81,4 +82,18 @@ class RunSnapshotResponse(BaseModel):
     node_counts: dict[str, int] = Field(default_factory=dict)
     logs: list[str] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)
+
+
+class RunProgressResponse(BaseModel):
+    """Small polling response containing only newly appended log entries."""
+
+    run_id: str
+    target_word_range: tuple[int, int] = (TASK_MIN_TARGET_WORDS, TASK_MAX_TARGET_WORDS)
+    phase: str
+    status: str
+    elapsed_seconds: float
+    error: str | None = None
+    log_offset: int
+    logs: list[str]
+    metrics: dict[str, Any]
 

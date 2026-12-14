@@ -1,4 +1,4 @@
-import type { EvidenceItem, Plan, RunSnapshot, SectionDraft } from "./types";
+import type { EvidenceItem, Plan, ResearchMode, RunProgress, RunSnapshot, SectionDraft } from "./types";
 
 const API_BASE = "/api";
 
@@ -21,15 +21,19 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-export function startEvidence(topic: string, asOf: string) {
+export function startEvidence(topic: string, asOf: string, researchMode: ResearchMode, days: number | null) {
   return request<{ run_id: string; phase: string; status: string }>("/runs/evidence", {
     method: "POST",
-    body: JSON.stringify({ topic, as_of: asOf, recency_days: 7 })
+    body: JSON.stringify({ topic, as_of: asOf, research_mode: researchMode, recency_days: days })
   });
 }
 
 export function getRun(runId: string) {
   return request<RunSnapshot>(`/runs/${runId}`);
+}
+
+export function getRunProgress(runId: string, after: number, signal: AbortSignal) {
+  return request<RunProgress>(`/runs/${encodeURIComponent(runId)}/progress?after=${after}`, { signal });
 }
 
 export function approveSources(runId: string, evidence: EvidenceItem[]) {
@@ -61,7 +65,7 @@ export function regenerateSection(
     `/runs/${runId}/regenerate-section`,
     {
       method: "POST",
-      body: JSON.stringify({ target_task_id: targetTaskId, sections })
+      body: JSON.stringify({ target_task_id: targetTaskId, sections: sections.map(({ task_id, markdown }) => ({ task_id, markdown })) })
     }
   );
 }
@@ -71,7 +75,7 @@ export function approveSections(runId: string, sections: SectionDraft[]) {
     `/runs/${runId}/approve-sections`,
     {
       method: "POST",
-      body: JSON.stringify({ sections })
+      body: JSON.stringify({ sections: sections.map(({ task_id, markdown }) => ({ task_id, markdown })) })
     }
   );
 }

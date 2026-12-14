@@ -41,6 +41,12 @@ textarea { resize: vertical; line-height: 1.5; }
 .source-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: .5rem; }
 .outline-form { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .review-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
+.claim-review { padding: .7rem 0; border-block-end: 1px solid var(--border); }
+.claim-review-grid { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1rem; margin-top: .75rem; }
+.claim-review-grid :is(ol, ul) { margin: 0; padding-inline-start: 1.25rem; }
+.claim-review-grid li { margin-block-end: .75rem; }
+.claim-excerpt { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 .5rem; }
+@media (max-width: 760px) { .claim-review-grid { grid-template-columns: minmax(0, 1fr); } }
 .execution-trace { max-height: 32rem; overflow: auto; }
 .log-filter { display: flex; align-items: center; margin: 1rem 0; }
 .execution-trace table { min-width: 34rem; }

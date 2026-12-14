@@ -260,4 +260,17 @@ class GraphJob:
             }
 
 
+    def progress(self, after: int) -> dict[str, Any]:
+        """Return live polling fields without copying article state or old logs."""
+        with self._lock:
+            now = self._finished_at or time.perf_counter()
+            elapsed = now - self._started_at if self._started_at is not None else 0.0
+            offset = after if after <= len(self._logs) else 0
+            return {
+                "run_id": self.id, "phase": self.phase, "status": self._status,
+                "elapsed_seconds": self._elapsed_before + elapsed, "error": self._error,
+                "log_offset": offset, "logs": self._logs[offset:], "metrics": self.metrics.snapshot(),
+            }
+
+
 __all__ = ["GraphJob", "TERMINAL_JOB_STATUSES"]

@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 from unittest.mock import Mock
 from langchain_core.exceptions import OutputParserException
+from blog_writer.fallback import EmptyTextError
 
 from blog_writer.models import EvidenceItem
 from blog_writer.writing import (
@@ -12,6 +13,7 @@ from blog_writer.writing import (
     orchestrator_node,
     regenerate_worker_node,
     worker_payload,
+    worker_node,
 )
 
 
@@ -88,3 +90,15 @@ def test_section_regeneration_updates_only_requested_task(monkeypatch, sample_st
     result = regenerate_worker_node(sample_state)
 
     assert result == {"sections": [(3, "## Regenerated")]}
+
+
+def test_empty_generation_leaves_section_recoverable(monkeypatch, sample_state):
+    monkeypatch.setattr("blog_writer.writing.invoke_text", Mock(side_effect=EmptyTextError("No text")))
+    sample_state["target_task_id"] = 1
+    sample_state["sections"] = [(1, "Keep my draft")]
+    task = sample_state["plan"].tasks[0]
+
+    assert worker_node(worker_payload(sample_state, task)) == {"sections": [(1, "")]}
+    result = regenerate_worker_node(sample_state)
+    assert "sections" not in result
+    assert "left unchanged" in result["section_regeneration_warning"]

@@ -53,3 +53,37 @@ def test_article_image_and_bundle_are_scoped_to_the_saved_blog(tmp_path, monkeyp
         ]
         assert archive.read("reliable_agents.md").decode() == state["final"]
         assert archive.read("output/images/reliable_agents/blog123/diagram.png") == b"image bytes"
+
+
+def test_each_finalization_uses_separate_artifacts_and_downloads(tmp_path, monkeypatch, sample_state):
+    from blog_writer import images
+    from blog_writer.models import ImageSpec
+
+    store = RunStore(tmp_path / "runs.sqlite3")
+    root = tmp_path / "output" / "images"
+    monkeypatch.setattr(main, "run_store", store)
+    monkeypatch.setattr(main, "IMAGES_ROOT", root)
+    monkeypatch.setattr(images, "blog_run_dir", lambda blog_id: tmp_path / "output" / "runs" / blog_id)
+    monkeypatch.setattr(images, "blog_images_dir", lambda title, blog_id: root / "reliable_agents" / blog_id)
+    monkeypatch.setattr(images, "project_relative", lambda file: file.relative_to(tmp_path).as_posix())
+    monkeypatch.setattr(images, "_gemini_generate_image_bytes", lambda prompt, *_: prompt.encode())
+    client = TestClient(main.app)
+    for version in ("first", "second"):
+        spec = ImageSpec(placeholder="[[IMAGE_1]]", filename="diagram.png", alt="Diagram", caption="Diagram",
+                         prompt=version, size="1024x1024", quality="high")
+        state = dict(sample_state, blog_id="blog123", article_version_id=version,
+                     md_with_placeholders=f"# {version}\n\n[[IMAGE_1]]", image_specs=[spec.model_dump()])
+        state.update(images.generate_and_place_images(state))
+        store.create_run(run_id=version, checkpoint_thread_id=version, phase="finalizing", state=state)
+        store.update_run(run_id=version, status="completed", state=state, metrics={},
+                         node_counts={}, logs=[], elapsed_seconds=0, error=None)
+    for version, other in (("first", "second"), ("second", "first")):
+        prefix = "output/images/reliable_agents/blog123"
+        path = f"{prefix}/{version}/diagram.png"
+        assert client.get(f"/runs/{version}/image", params={"path": path}).content == version.encode()
+        assert client.get(f"/runs/{version}/image", params={"path": f"{prefix}/{other}/diagram.png"}).status_code == 404
+        with ZipFile(BytesIO(client.get(f"/runs/{version}/bundle").content)) as archive:
+            assert set(archive.namelist()) == {path, "reliable_agents.md"}
+            assert archive.read(path) == version.encode()
+        file = tmp_path / "output" / "runs" / "blog123" / version / "article.md"
+        assert file.read_text().startswith(f"# {version}")

@@ -95,7 +95,18 @@ def test_image_plan_rejects_duplicate_filenames() -> None:
         validate_image_plan(original, plan)
 
 
-def test_decide_images_skips_invalid_image_plan(sample_state) -> None:
+def test_disabled_images_skip_planner(sample_state, monkeypatch) -> None:
+    planner = Mock()
+    monkeypatch.setattr(image_module, "ENABLE_ARTICLE_IMAGES", False)
+    monkeypatch.setattr(image_module, "invoke_structured", planner)
+    sample_state["merged_md"] = "# Article\n\nBody."
+
+    assert decide_images(sample_state) == {"md_with_placeholders": sample_state["merged_md"], "image_specs": []}
+    planner.assert_not_called()
+
+
+def test_decide_images_skips_invalid_image_plan(sample_state, monkeypatch) -> None:
+    monkeypatch.setattr(image_module, "ENABLE_ARTICLE_IMAGES", True)
     class FakePlanner:
         def invoke(self, messages):
             return GlobalImagePlan(

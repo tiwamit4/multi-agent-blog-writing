@@ -168,9 +168,9 @@ def _gemini_generate_image_bytes(
     raise RuntimeError("No inline image bytes found in the Gemini response.")
 
 
-def _write_article(markdown: str, blog_id: str) -> Path:
+def _write_article(markdown: str, article_dir: Path) -> Path:
     """Persist the final article markdown for one run."""
-    article_path = blog_run_dir(blog_id) / "article.md"
+    article_path = article_dir / "article.md"
     atomic_write_text(article_path, markdown)
     return article_path
 
@@ -182,17 +182,23 @@ def generate_and_place_images(state: State) -> dict:
         raise ValueError("Cannot generate images without an approved blog plan.")
 
     blog_id = state.get("blog_id", "")
+    version = state.get("article_version_id")
+    article_dir = blog_run_dir(blog_id)
+    if version:
+        article_dir /= version
     markdown = state.get("md_with_placeholders") or state["merged_md"]
     image_specs = state.get("image_specs", []) or []
 
     if not image_specs:
-        article_path = _write_article(markdown, blog_id)
+        article_path = _write_article(markdown, article_dir)
         return {
             "artifact_path": project_relative(article_path),
             "final": markdown,
         }
 
     images_dir = blog_images_dir(plan.blog_title, blog_id)
+    if version:
+        images_dir /= version
     images_dir.mkdir(parents=True, exist_ok=True)
 
     for spec in image_specs:
@@ -219,7 +225,7 @@ def generate_and_place_images(state: State) -> dict:
         image_markdown = f"![{spec['alt']}]({image_path})\n*{spec['caption']}*"
         markdown = markdown.replace(placeholder, image_markdown)
 
-    article_path = _write_article(markdown, blog_id)
+    article_path = _write_article(markdown, article_dir)
     return {
         "artifact_path": project_relative(article_path),
         "final": markdown,

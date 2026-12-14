@@ -10,9 +10,14 @@ from langchain_core.messages import SystemMessage
 
 import config
 from .prompt import STRUCTURED_RETRY_PROMPT
+from .section_markdown import has_section_body, section_parser
 from .trace import operation, model_task
 
 TRANSIENT_GROQ_ERRORS = (APIConnectionError, InternalServerError, RateLimitError)
+
+
+class EmptyTextError(ValueError):
+    """A generation returned no usable text."""
 
 
 def gemini_text(messages, schema=None):
@@ -36,13 +41,19 @@ def _gemini_response(messages, schema):
         )
         text = (response.text or "").strip()
     if not text:
-        raise ValueError("Gemini fallback returned no text.")
+        raise EmptyTextError("Gemini fallback returned no text.")
     return schema.model_validate_json(text) if schema is not None else text
 
 
 def invoke_text(client, messages):
     try:
         with operation(f"ask Groq ({config.GROQ_MODEL}) to write the section"):
-            return client.invoke(messages).content.strip()
-    except TRANSIENT_GROQ_ERRORS:
-        return gemini_text(messages)
+            text = client.invoke(messages).text.strip()
+            if not has_section_body(section_parser.parse(text)):
+                raise EmptyTextError("Groq returned no section body.")
+            return text
+    except TRANSIENT_GROQ_ERRORS + (EmptyTextError,):
+        text = gemini_text(messages)
+        if not has_section_body(section_parser.parse(text)):
+            raise EmptyTextError("Gemini fallback returned no section body.")
+        return text

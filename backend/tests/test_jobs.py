@@ -32,6 +32,10 @@ def test_graph_and_parallel_events_are_persisted_without_raw_state():
     assert "[Scout] test web search" in logs
     assert "[Scout] Step started." in logs and "[Scout] Step finished." in logs
     assert "private raw input" not in logs
+    progress = job.progress(1)
+    assert "current_state" not in progress
+    assert progress["logs"] == job.snapshot()["logs"][1:]
+    assert job.progress(10_000)["log_offset"] == 0
 
 
 class MemoryRunStore:
