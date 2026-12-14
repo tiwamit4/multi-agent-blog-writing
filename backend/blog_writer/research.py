@@ -56,6 +56,7 @@ def _tavily_search(
                 days=days if topic == "news" else None,
                 start_date=start_date,
                 end_date=end_date,
+                include_published_date=True,
                 include_raw_content=False,
                 timeout=TAVILY_TIMEOUT_SECONDS,
             )

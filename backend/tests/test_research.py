@@ -134,15 +134,19 @@ def test_ground_evidence_does_not_accept_model_invented_date() -> None:
     assert research._filter_open_book_evidence(evidence, "2026-10-08", 30) == []
 
 
-def test_tavily_normalizes_publication_dates(monkeypatch) -> None:
+@pytest.mark.parametrize("topic", ["general", "news"])
+def test_tavily_requests_and_normalizes_publication_dates(monkeypatch, topic) -> None:
     from tavily import TavilyClient
 
     def fake_search(self, **kwargs):
-        return {"results": [{
-            "title": "Recent research", "url": "https://example.com/research",
-            "published_date": "Thu, 01 Oct 2026 11:30:00 GMT",
-        }]}
+        assert kwargs["topic"] == topic
+        assert kwargs["include_published_date"] is True
+        return {"results": [
+            {"title": "Recent research", "url": "https://example.com/research",
+             "published_date": "Thu, 01 Oct 2026 11:30:00 GMT"},
+            {"title": "Undated research", "url": "https://example.com/undated", "published_date": None},
+        ]}
 
     monkeypatch.setattr(TavilyClient, "search", fake_search)
-    results = research._tavily_search("recent research")
-    assert results[0]["published_at"] == "2026-10-01"
+    results = research._tavily_search("recent research", topic=topic)
+    assert [item["published_at"] for item in results] == ["2026-10-01", None]

@@ -18,13 +18,18 @@ test("section readiness does not reuse a citation result after a draft changes",
 test("section review starts with one editor and navigation for every draft", () => {
   const sections = [{ task_id: 1, markdown: "First draft content." }, { task_id: 2, markdown: "Second draft content." }];
   const html = renderToStaticMarkup(<SectionReview runId="demo" sections={sections} tasks={[]}
-    evidence={[{ title: "Approved report", url: "https://example.org/report" }]} disabled={false}
+    evidence={[
+      { title: "Approved report", url: "https://example.org/report", published_at: "2026-06-20" },
+      { title: "Undated report", url: "https://example.org/undated" },
+    ]} disabled={false}
     approvalError="" saveStatus="" onEdit={() => {}} onApprove={() => {}} onRegenerate={() => {}} />);
   expect(html).toContain('aria-label="Article sections"');
   expect(html).toContain("First draft content.");
   expect(html).not.toContain("Second draft content.");
   expect(html).toContain("Section 2");
   expect(html).toContain("Approved report");
+  expect(html).toContain('Source date: <time dateTime="2026-06-20">2026-06-20</time>');
+  expect(html).toContain("Date unknown");
   expect(html).toContain('type="checkbox" aria-label="Select citation: Approved report"');
   expect(html).toContain("Insert selected citations");
   expect(html).toContain("0 of 2 sections ready");

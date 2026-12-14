@@ -16,6 +16,7 @@ import OutlineEditor from "./OutlineEditor";
 import StudioMark from "./StudioMark";
 import ExecutionLogs from "./ExecutionLogs";
 import SectionReview from "./SectionReview";
+import SourceDate from "./SourceDate";
 import { terminalStatuses, useRunProgress } from "./useRunProgress";
 import { clearBlogDrafts, readDraft, saveDraft, type ReviewDraft } from "./reviewDrafts";
 import type { EvidenceItem, Plan, ResearchMode, RunSnapshot, SectionDraft } from "./types";
@@ -369,7 +370,10 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                     value={item.url}
                     onChange={(event) => {
                       const copy = [...evidence];
-                      copy[index] = { ...item, url: event.target.value };
+                      const url = event.target.value;
+                      copy[index] = url.trim() === item.url.trim()
+                        ? { ...item, url }
+                        : { title: item.title, url };
                       editReview({ evidence: copy });
                     }}
                     placeholder="URL"
@@ -377,6 +381,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
                   <button onClick={() => editReview({ evidence: evidence.filter((_, i) => i !== index) })}>
                     Remove
                   </button>
+                  {item.url.trim() && <small className="caption source-row-date"><SourceDate date={item.published_at} /></small>}
                 </div>
               ))}
             </div>

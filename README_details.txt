@@ -5,7 +5,7 @@ Features
 - Routes topics between closed-book, hybrid, and open-book workflows.
 - Discovers trending technical subjects and under-served article angles.
 - Ranks discovery ideas by freshness, grounded evidence, and content-gap strength.
-- Performs optional web research with Tavily.
+- Performs optional web research with Tavily and requests source dates (estimated publication or update dates when available).
 - Runs bounded Tavily searches concurrently with retries, timeouts, and visible partial-failure warnings.
 - Rejects research URLs that were not present in the original search results.
 - Adds a human-in-the-loop evidence review step to approve, remove, edit, or add sources.

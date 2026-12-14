@@ -39,6 +39,7 @@ textarea { resize: vertical; line-height: 1.5; }
 .panel header h2 { margin: 0; }
 .source-grid { display: grid; gap: .75rem; margin-bottom: 1.5rem; }
 .source-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: .5rem; }
+.source-row-date { grid-column: 1 / -1; }
 .outline-form { display: grid; gap: 1rem; margin-bottom: 1.5rem; }
 .review-fields { border: 0; margin: 0; padding: 0; min-width: 0; }
 .claim-review { padding: .7rem 0; border-block-end: 1px solid var(--border); }

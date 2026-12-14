@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { checkSections } from "./api";
 import ArticlePreview from "./ArticlePreview";
 import ClaimReview from "./ClaimReview";
+import SourceDate from "./SourceDate";
 import type { EvidenceItem, SectionDraft, SectionReadiness, Task } from "./types";
 
 type ReviewStatus = "needs-draft" | "missing-citation" | "ready" | "checking" | "unavailable";
@@ -170,9 +171,7 @@ export default function SectionReview({ runId, sections, tasks, evidence, initia
                   }} />
                 <span className="review-source-text">
                   <strong>{title}</strong>
-                  {(source.source || source.published_at) && <small className="caption">
-                    {[source.source, source.published_at].filter(Boolean).join(" / ")}
-                  </small>}
+                  <small className="caption">{source.source && `${source.source} / `}<SourceDate date={source.published_at} /></small>
                   {source.snippet && <span className="caption">{source.snippet}</span>}
                   {linked && <small className="review-state" data-status="ready">Citation linked</small>}
                 </span>

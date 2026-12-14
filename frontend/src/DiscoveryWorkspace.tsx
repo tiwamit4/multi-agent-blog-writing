@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import StudioMark from "./StudioMark";
+import SourceDate from "./SourceDate";
 import ExecutionLogs from "./ExecutionLogs";
 import { cancelRun, deleteDiscoveryRun, listRuns, startDiscovery } from "./api";
 import { terminalStatuses, useRunProgress } from "./useRunProgress";
@@ -37,7 +38,7 @@ export function DiscoveryResults({ run, onWrite }: { run: RunSnapshot; onWrite: 
         <p><strong>Content gap:</strong> {idea.content_gap}</p>
         <p className="caption">Keywords: {(idea.keywords ?? []).join(", ")}</p>
         <details><summary>Evidence ({idea.evidence_count} sources)</summary><ul>{(idea.evidence ?? []).map((source, index) => <li key={index}>
-          <a href={/^https?:\/\//i.test(source.url) ? source.url : undefined} target="_blank" rel="noreferrer">{source.title || source.url}</a> — {source.published_at ?? "date unknown"}
+          <a href={/^https?:\/\//i.test(source.url) ? source.url : undefined} target="_blank" rel="noreferrer">{source.title || source.url}</a> / <SourceDate date={source.published_at} />
         </li>)}</ul></details>
         <button className="primary" onClick={() => onWrite(discoveryPrompt(idea), run.current_state.as_of ?? new Date().toISOString().slice(0, 10))}>Write this topic</button>
       </article>)}
