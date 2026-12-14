@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "bun --hot server.ts",
     "typecheck": "bun --bun tsc --noEmit",
-    "test": "bun test",
+    "test": "bun --bun tsc --noEmit -p ../tests/frontend/tsconfig.json && bun --tsconfig-override=../tests/frontend/tsconfig.json test ../tests/frontend",
     "build": "bun run typecheck && bun build --target=bun --production --outdir=dist ./server.ts",
     "start": "NODE_ENV=production bun ./dist/server.js",
     "preview": "bun run start"

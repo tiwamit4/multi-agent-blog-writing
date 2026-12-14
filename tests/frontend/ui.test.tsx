@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import App, { groupBlogRuns } from "../src/App";
-import ArticlePreview from "../src/ArticlePreview";
-import OutlineEditor from "../src/OutlineEditor";
-import type { Plan } from "../src/types";
-import { DiscoveryResults, discoveryPrompt } from "../src/DiscoveryWorkspace";
-import type { DiscoveryIdea, RunSnapshot } from "../src/types";
+import App, { groupBlogRuns } from "../../frontend/src/App";
+import ArticlePreview from "../../frontend/src/ArticlePreview";
+import OutlineEditor from "../../frontend/src/OutlineEditor";
+import type { Plan } from "../../frontend/src/types";
+import { DiscoveryResults, discoveryPrompt } from "../../frontend/src/DiscoveryWorkspace";
+import type { DiscoveryIdea, RunSnapshot } from "../../frontend/src/types";
 
 test("history groups phases by blog identity, not by matching titles", () => {
   const run = (run_id: string, blog_id?: string): RunSnapshot => ({

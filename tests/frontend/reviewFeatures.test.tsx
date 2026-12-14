@@ -1,10 +1,10 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
-import ClaimReview, { claimCandidates } from "../src/ClaimReview";
-import { sectionDraftsFromRun } from "../src/App";
-import SectionReview, { appendCitations, reviewStatus } from "../src/SectionReview";
-import { applyProgress } from "../src/useRunProgress";
-import type { Plan, RunProgress, RunSnapshot } from "../src/types";
+import ClaimReview, { claimCandidates } from "../../frontend/src/ClaimReview";
+import { sectionDraftsFromRun } from "../../frontend/src/App";
+import SectionReview, { appendCitations, reviewStatus } from "../../frontend/src/SectionReview";
+import { applyProgress } from "../../frontend/src/useRunProgress";
+import type { Plan, RunProgress, RunSnapshot } from "../../frontend/src/types";
 
 test("section readiness does not reuse a citation result after a draft changes", () => {
   const section = { task_id: 1, markdown: "There is a draft." };

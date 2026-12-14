@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { saveDraft, readDraft, clearBlogDrafts } from "../src/reviewDrafts";
+import { saveDraft, readDraft, clearBlogDrafts } from "../../frontend/src/reviewDrafts";
 
 test("review edits round-trip per run and deletion is scoped to the blog", () => {
   const rows = new Map<string, string>();

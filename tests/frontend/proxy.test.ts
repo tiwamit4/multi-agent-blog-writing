@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createApiProxy } from "../proxy";
+import { createApiProxy } from "../../frontend/proxy";
 
 describe("Python API proxy", () => {
   test("preserves GET paths, query parameters, and backend responses", async () => {

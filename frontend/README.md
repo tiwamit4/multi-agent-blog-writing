@@ -45,10 +45,13 @@ Backend credentials stay in `backend/.env`.
 ## Validation and production
 
 ```powershell
-bun test
+bun run test
 bun run build
 bun run start
 ```
 
 The production server loads its bundled frontend from `dist/server.js` and
 serves it on the same configurable port. Keep the Python API running separately.
+
+Tests are in `../tests/frontend/`. The test script type-checks and runs them
+using this project's dependencies.

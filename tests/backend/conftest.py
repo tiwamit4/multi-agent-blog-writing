@@ -1,14 +1,25 @@
 from __future__ import annotations
 
-import os
+from contextlib import ExitStack
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 import pytest
 
-os.environ.setdefault("GROQ_API_KEY", "test-groq-key")
-os.environ.setdefault("TAVILY_API_KEY", "test-tavily-key")
-os.environ.setdefault("GOOGLE_API_KEY", "test-google-key")
-
 from blog_writer.models import Plan, Task
+
+
+def pytest_configure(config: pytest.Config) -> None:
+    """Isolate test run history and credentials before collecting test modules."""
+    resources = ExitStack()
+    config.add_cleanup(resources.close)
+    database_dir = resources.enter_context(TemporaryDirectory(prefix="blog-writer-tests-", ignore_cleanup_errors=True))
+    env = resources.enter_context(pytest.MonkeyPatch.context())
+    env.setenv("BLOG_WRITER_DB_PATH", str(Path(database_dir) / "runs.sqlite3"))
+    env.setenv("LANGSMITH_TRACING", "false")
+    env.setenv("LANGCHAIN_TRACING_V2", "false")
+    for key in ("GROQ_API_KEY", "TAVILY_API_KEY", "GOOGLE_API_KEY"):
+        env.setenv(key, "offline-test-key")
 
 
 @pytest.fixture

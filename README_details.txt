@@ -39,11 +39,11 @@ multi-agent-blog-writing/
 |   |-- .env            # Local credentials, not committed
 |   |-- api/            # FastAPI routes and schemas
 |   |-- blog_writer/    # Shared workflow and agents
-|   |-- tests/
 |   |-- data/           # SQLite database
 |   |-- output/         # Generated articles and images
 |   |-- bwa_backend.py
 |   `-- requirements.txt
+|-- tests/              # Automated backend and frontend suites
 |-- docker-compose.yml
 `-- README.md
 
@@ -143,7 +143,10 @@ SQLite is appropriate for this local application and lightweight synchronous wor
 
 Tests
 
+From the repository root, run:
+
 python -m pytest -q
+bun run --cwd frontend test
 python -m pip check
 
 Troubleshooting

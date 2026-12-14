@@ -43,13 +43,14 @@ Router ---- closed book -------------------+
 
 ```text
 frontend/           Bun server and React/TypeScript UI
-backend/            Python API, agents, and tests
+backend/            Python API and agents
   api/              FastAPI endpoints
   config.py         Model names, sampling, and workflow limits
   blog_writer/      Shared workflow and integrations
   .env              API keys (local only)
   data/             SQLite database
   output/           Generated articles and images
+tests/              Backend and frontend test suites
 docker-compose.yml  Starts frontend and backend together
 ```
 
@@ -175,12 +176,24 @@ includes the Markdown and generated images with working relative image paths.
 Only when starting Bun separately, set `API_BASE_URL` in `frontend/.env` to change the backend URL.
 After installing Bun on Windows, reopen PowerShell so `bun` is available on PATH.
 
+## Tests
+
+After installing both sets of dependencies, run from the repository root:
+
+```bash
+python -m pytest -q
+bun run --cwd frontend test
+```
+
+The suites live in `tests/backend/` and `tests/frontend/`. Backend tests use a
+temporary SQLite database. Frontend tests use the existing frontend dependencies.
+
 To verify a reproducible frontend build:
 
 ```bash
 cd frontend
 bun install --frozen-lockfile
-bun test
+bun run test
 bun run build
 bun run start
 ```

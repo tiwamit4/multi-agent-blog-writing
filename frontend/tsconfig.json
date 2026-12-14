@@ -17,6 +17,6 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": ["src", "server.ts", "proxy.ts", "tests"],
+  "include": ["src", "server.ts", "proxy.ts"],
   "references": []
 }
