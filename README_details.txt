@@ -81,8 +81,8 @@ Write a blog:
 6. Edit the title, metadata, sections, bullets, word targets, and task flags.
 7. Click Write section drafts.
 8. Follow live agent progress or cancel the active generation.
-9. Review each generated section, edit Markdown directly, or regenerate only the section that needs work.
-10. Click Approve sections and build final article.
+9. In Section review, select a section to edit or preview it. Use Next blocker to find missing drafts or citations. Select any number of approved source blocks and use Insert selected citations to add them together.
+10. Click Approve and build article when all sections are ready. A linked citation still needs human verification.
 11. Review and download the Markdown, images, or combined bundle.
 
 Run the React frontend:

@@ -47,6 +47,7 @@ from .schemas import (
     RunProgressResponse,
     RunStartResponse,
     SectionsApprovalRequest,
+    SectionReadiness,
     SectionDraft,
     StartEvidenceRequest,
     StartDiscoveryRequest,
@@ -370,28 +371,45 @@ def regenerate_section(
     )
 
 
+def _section_readiness(reviewed: dict) -> list[SectionReadiness]:
+    approved = {
+        index: section_parser.normalizeLink(item.url)
+        for index, item in enumerate(reviewed.get("evidence", []))
+        if item.url.lower().startswith(("http://", "https://"))
+    }
+    sections = dict(reviewed["sections"])
+    checks = []
+    for task in reviewed["plan"].tasks:
+        tokens = section_parser.parse(sections[task.id])
+        links = {child.attrGet("href") for token in tokens for child in token.children or []
+                 if child.type == "link_open"}
+        checks.append(SectionReadiness(
+            task_id=task.id, has_body=has_section_body(tokens), requires_citations=task.requires_citations,
+            linked_source_indexes=[index for index, url in approved.items() if url in links],
+        ))
+    return checks
+
+
+@app.post("/runs/{run_id}/check-sections", response_model=list[SectionReadiness])
+def check_sections(run_id: str, payload: SectionsApprovalRequest) -> list[SectionReadiness]:
+    """Check the current editor drafts without saving or generating anything."""
+    state = _state_for_next_phase(run_id, "writing", "section_regeneration")
+    return _section_readiness(_reviewed_sections(state, payload.sections, allow_blank=True))
+
+
 @app.post("/runs/{run_id}/approve-sections", response_model=RunStartResponse)
-def approve_sections(
-    run_id: str,
-    payload: SectionsApprovalRequest,
-) -> RunStartResponse:
+def approve_sections(run_id: str, payload: SectionsApprovalRequest) -> RunStartResponse:
     """Start final article assembly from human-approved section drafts."""
     state = _state_for_next_phase(run_id, "writing", "section_regeneration")
     reviewed = _reviewed_sections(state, payload.sections)
-    allowed = {section_parser.normalizeLink(item.url) for item in state.get("evidence", [])
-               if item.url.lower().startswith(("http://", "https://"))}
-    sections = dict(reviewed["sections"])
+    titles = {task.id: task.title for task in state["plan"].tasks}
     issues = []
-    for task in state["plan"].tasks:
-        tokens = section_parser.parse(sections[task.id])
-        label = f"Section {task.id} ({task.title})"
-        if not has_section_body(tokens):
+    for check in _section_readiness(reviewed):
+        label = f"Section {check.task_id} ({titles[check.task_id]})"
+        if not check.has_body:
             issues.append(f"{label} needs draft text. Regenerate it or add the section body.")
-        if task.requires_citations:
-            links = {child.attrGet("href") for token in tokens for child in token.children or []
-                     if child.type == "link_open"}
-            if not allowed.intersection(links):
-                issues.append(f"{label} needs an approved citation that supports its text.")
+        if check.requires_citations and not check.linked_source_indexes:
+            issues.append(f"{label} needs an approved citation that supports its text.")
     if issues:
         raise HTTPException(status_code=422, detail=" ".join(issues))
     return _start_phase(finalizing_app, reviewed, "finalizing")

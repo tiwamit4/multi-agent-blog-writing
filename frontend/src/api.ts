@@ -1,4 +1,4 @@
-import type { EvidenceItem, Plan, ResearchMode, RunProgress, RunSnapshot, SectionDraft } from "./types";
+import type { EvidenceItem, Plan, ResearchMode, RunProgress, RunSnapshot, SectionDraft, SectionReadiness } from "./types";
 
 const API_BASE = "/api";
 
@@ -78,6 +78,12 @@ export function approveSections(runId: string, sections: SectionDraft[]) {
       body: JSON.stringify({ sections: sections.map(({ task_id, markdown }) => ({ task_id, markdown })) })
     }
   );
+}
+
+export function checkSections(runId: string, body: string, signal: AbortSignal) {
+  return request<SectionReadiness[]>(`/runs/${encodeURIComponent(runId)}/check-sections`, {
+    method: "POST", body, signal
+  });
 }
 
 export function listRuns() {

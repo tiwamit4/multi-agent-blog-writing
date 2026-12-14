@@ -2,9 +2,45 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import ClaimReview, { claimCandidates } from "../src/ClaimReview";
 import { sectionDraftsFromRun } from "../src/App";
+import SectionReview, { appendCitations, reviewStatus } from "../src/SectionReview";
 import { applyProgress } from "../src/useRunProgress";
 import type { Plan, RunProgress, RunSnapshot } from "../src/types";
 
+test("section readiness does not reuse a citation result after a draft changes", () => {
+  const section = { task_id: 1, markdown: "There is a draft." };
+  const check = { ...section, has_body: true, requires_citations: true, linked_source_indexes: [] };
+  expect(reviewStatus(section, check)).toBe("missing-citation");
+  expect(reviewStatus(section, { ...check, linked_source_indexes: [1] })).toBe("ready");
+  expect(reviewStatus({ ...section, markdown: "Changed text" }, check)).toBe("checking");
+  expect(reviewStatus({ ...section, markdown: "" }, check)).toBe("needs-draft");
+});
+
+test("section review starts with one editor and navigation for every draft", () => {
+  const sections = [{ task_id: 1, markdown: "First draft content." }, { task_id: 2, markdown: "Second draft content." }];
+  const html = renderToStaticMarkup(<SectionReview runId="demo" sections={sections} tasks={[]}
+    evidence={[{ title: "Approved report", url: "https://example.org/report" }]} disabled={false}
+    approvalError="" saveStatus="" onEdit={() => {}} onApprove={() => {}} onRegenerate={() => {}} />);
+  expect(html).toContain('aria-label="Article sections"');
+  expect(html).toContain("First draft content.");
+  expect(html).not.toContain("Second draft content.");
+  expect(html).toContain("Section 2");
+  expect(html).toContain("Approved report");
+  expect(html).toContain('type="checkbox" aria-label="Select citation: Approved report"');
+  expect(html).toContain("Insert selected citations");
+  expect(html).toContain("0 of 2 sections ready");
+});
+
+test("any number of selected sources can be appended without modifying existing text", () => {
+  const sources = Array.from({ length: 15 }, (_, index) => ({
+    title: `Report [${index}]`, url: `https://example.org/reports/${index}`,
+  }));
+  const original = "Existing body with [an older citation](https://example.org/old).  \n";
+  const amended = appendCitations(original, [...sources, sources[0]]);
+  expect(amended.startsWith(original + "\n")).toBe(true);
+  expect(amended).toContain("[Report \\[0\\]](<https://example.org/reports/0>)");
+  expect(amended.match(/<https:\/\/example\.org\/reports\/\d+>/g)).toHaveLength(15);
+  expect(appendCitations(original, [])).toBe(original);
+});
 test("a missing generated section still gets an editor and keeps saved edits", () => {
   const run: RunSnapshot = {
     run_id: "one", phase: "writing", status: "completed", target_word_range: [120, 300],

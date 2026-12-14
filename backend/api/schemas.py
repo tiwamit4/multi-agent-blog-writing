@@ -62,6 +62,15 @@ class SectionsApprovalRequest(BaseModel):
     sections: list[SectionDraft]
 
 
+class SectionReadiness(BaseModel):
+    """Mechanical approval checks, not verification of the claims."""
+
+    task_id: int
+    has_body: bool
+    requires_citations: bool
+    linked_source_indexes: list[int]
+
+
 class RegenerateSectionRequest(BaseModel):
     """Request to rewrite one section while preserving current edits."""
 

@@ -36,6 +36,13 @@ export type SectionDraft = {
 export type ClaimStatus = "verified" | "needs-evidence";
 export type ResearchMode = "auto" | "always" | "never";
 
+export type SectionReadiness = {
+  task_id: number;
+  has_body: boolean;
+  requires_citations: boolean;
+  linked_source_indexes: number[];
+};
+
 export type RunState = {
   blog_id?: string;
   article_version_id?: string;
@@ -53,6 +60,7 @@ export type RunState = {
   evidence?: EvidenceItem[];
   plan?: Plan | null;
   sections?: [number, string][];
+  target_task_id?: number | null;
   section_regeneration_warning?: string;
   final?: string;
 };

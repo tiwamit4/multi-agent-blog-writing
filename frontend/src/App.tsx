@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import ArticlePreview from "./ArticlePreview";
 import {
   approveOutline,
@@ -15,7 +15,7 @@ import DiscoveryWorkspace from "./DiscoveryWorkspace";
 import OutlineEditor from "./OutlineEditor";
 import StudioMark from "./StudioMark";
 import ExecutionLogs from "./ExecutionLogs";
-import ClaimReview from "./ClaimReview";
+import SectionReview from "./SectionReview";
 import { terminalStatuses, useRunProgress } from "./useRunProgress";
 import { clearBlogDrafts, readDraft, saveDraft, type ReviewDraft } from "./reviewDrafts";
 import type { EvidenceItem, Plan, ResearchMode, RunSnapshot, SectionDraft } from "./types";
@@ -178,10 +178,6 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   const finalMarkdown = run?.current_state.final ?? "";
   const finalRunId = run?.run_id ?? "";
   const plan = run?.current_state.plan ?? null;
-  const tasksById = useMemo(() => {
-    const entries = (plan?.tasks ?? []).map((task) => [task.id, task.title] as const);
-    return new Map(entries);
-  }, [plan]);
 
   async function performAction(action: () => Promise<void>) {
     setError("");
@@ -345,7 +341,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           <button disabled={busy} onClick={() => void performAction(async () => { setRun(await cancelRun(runId)); })}>Cancel run</button>
         </div>}
 
-        {(canReviewEvidence || canReviewOutline || canReviewSections) && saveStatus &&
+        {(canReviewEvidence || canReviewOutline) && saveStatus &&
           <p role="status" className="caption">{saveStatus}</p>}
         {(canReviewEvidence || canReviewOutline || canReviewSections) &&
           <fieldset className="review-fields" aria-label="Review edits" disabled={busy || isActive}>
@@ -404,57 +400,14 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           </section>
         )}
 
-        {canReviewSections && (
-          <section className="panel">
-            <header>
-              <h2>Human Section Review</h2>
-            </header>
-            {run.current_state.section_regeneration_warning &&
-              <p role="status">{run.current_state.section_regeneration_warning}</p>}
-            {sections.map((section, index) => (
-              <div className="section-editor" key={section.task_id}>
-                <div className="section-title">
-                  <strong>{tasksById.get(section.task_id) ?? `Section ${section.task_id}`}</strong>
-                  <button disabled={busy || isActive} onClick={() => void performAction(() => regenerateSectionStep(section.task_id))}>
-                    Regenerate
-                  </button>
-                </div>
-                <textarea
-                  aria-label={tasksById.get(section.task_id) ?? `Section ${section.task_id}`}
-                  placeholder="No draft yet. Regenerate or write this section."
-                  value={section.markdown}
-                  rows={10}
-                  onChange={(event) => {
-                    const copy = [...sections];
-                    copy[index] = { ...section, markdown: event.target.value };
-                    editReview({ sections: copy });
-                  }}
-                />
-                <details>
-                  <summary>Approved sources{plan?.tasks.find(task => task.id === section.task_id)?.requires_citations ? " (citation required)" : ""}</summary>
-                  {!(run.current_state.evidence ?? []).some(item => /^https?:\/\//i.test(item.url)) &&
-                    <p className="caption">No approved sources. Reopen Evidence to add a source and generate a revised outline.</p>}
-                  {(run.current_state.evidence ?? []).filter(item => /^https?:\/\//i.test(item.url)).map((item, sourceIndex) =>
-                    <div className="section-title" key={sourceIndex}>
-                      <a href={item.url} target="_blank" rel="noreferrer">{item.title || item.url}</a>
-                      <button type="button" onClick={() => {
-                        const label = item.title.replace(/[\\\[\]]/g, "\\$&") || "Source";
-                        const citation = `[${label}](<${item.url.replace(/>/g, "%3E")}>)`;
-                        editReview({ sections: sections.map((s, i) => i === index
-                          ? { ...s, markdown: s.markdown.trimEnd() + "\n\n" + citation } : s) });
-                      }}>Insert citation</button>
-                    </div>)}
-                </details>
-                <ClaimReview section={section} sources={run.current_state.evidence ?? []}
-                  onChange={updated => editReview({ sections: sections.map((s, i) => i === index ? updated : s) })} />
-              </div>
-            ))}
-            {approvalError && <p role="alert" className="notice error">{approvalError}</p>}
-            <button className="primary" disabled={busy || isActive || !sections.length || sections.some(s => !s.markdown.trim())}
-              onClick={() => void performAction(approveSectionsStep)}>
-              4. Approve sections and build final article
-            </button>
-          </section>
+        {canReviewSections && hydratedRunId.current === run.run_id && (
+          <SectionReview key={run.run_id} runId={run.run_id} sections={sections}
+            tasks={plan?.tasks ?? []} evidence={run.current_state.evidence ?? []}
+            initialSection={run.current_state.target_task_id} warning={run.current_state.section_regeneration_warning}
+            disabled={busy || isActive} approvalError={approvalError} saveStatus={saveStatus}
+            onEdit={section => editReview({ sections: sections.map(item => item.task_id === section.task_id ? section : item) })}
+            onRegenerate={taskId => void performAction(() => regenerateSectionStep(taskId))}
+            onApprove={() => void performAction(approveSectionsStep)} />
         )}
 
           </fieldset>}

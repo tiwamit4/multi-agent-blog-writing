@@ -46,6 +46,44 @@ def test_two_blank_sections_can_be_regenerated_one_at_a_time(tmp_path, monkeypat
         assert client.get(f"/runs/{run_id}").json()["current_state"]["sections"] == expected
 
 
+def test_live_section_checks_match_approval_without_starting_or_saving(tmp_path, monkeypatch, sample_state):
+    store = RunStore(tmp_path / "check-sections.sqlite3")
+    monkeypatch.setattr(main, "run_store", store)
+    monkeypatch.setattr(main, "ACTIVE_JOBS", {})
+    start = Mock()
+    monkeypatch.setattr(main, "_start_phase", start)
+    url = "https://example.org/report"
+    source = {"title": "Report", "url": url}
+    state = {**sample_state, "evidence": [source]}
+    tasks = state["plan"].tasks
+    for task in tasks[:3]:
+        task.requires_citations = True
+    store.create_run(run_id="review", checkpoint_thread_id="review", phase="writing", state=state)
+    store.update_run(run_id="review", status="completed", state=state, metrics={}, node_counts={},
+                     logs=[], elapsed_seconds=0, error=None)
+    client = TestClient(main.app)
+    drafts = [{"task_id": task.id, "markdown": f"Draft for section {task.id}"} for task in tasks]
+    drafts[1]["markdown"] += f" `[Source]({url})`"
+    drafts[2]["markdown"] += f" [Source]({url})"
+    drafts[3]["markdown"] = "## Heading without a body"
+    response = client.post("/runs/review/check-sections", json={"sections": drafts})
+    assert response.status_code == 200
+    checks = response.json()
+    assert [item["linked_source_indexes"] for item in checks[:3]] == [[], [], [0]]
+    assert all(item["has_body"] and item["requires_citations"] for item in checks[:3])
+    assert not checks[3]["has_body"]
+    blocked = client.post("/runs/review/approve-sections", json={"sections": drafts})
+    assert blocked.status_code == 422
+    assert blocked.json()["detail"].count("needs an approved citation") == 2
+
+    drafts[0]["markdown"] += f" [Source]({url})"
+    updated = client.post("/runs/review/check-sections", json={"sections": drafts}).json()
+    assert updated[0]["linked_source_indexes"] == [0]
+    assert updated[1:] == checks[1:]
+    assert store.get_run("review")["state"]["sections"] == []
+    start.assert_not_called()
+
+
 def test_review_lifecycle_over_http(tmp_path, monkeypatch, sample_plan):
     store = RunStore(tmp_path / "registry.sqlite3")
     monkeypatch.setattr(main, "run_store", store)

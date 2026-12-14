@@ -23,14 +23,14 @@ export function claimCandidates(markdown: string): string[] {
 }
 
 export default function ClaimReview({ section, sources, onChange }: {
-  section: SectionDraft; sources: EvidenceItem[]; onChange: (section: SectionDraft) => void;
+  section: SectionDraft; sources?: EvidenceItem[]; onChange: (section: SectionDraft) => void;
 }) {
   const claims = useMemo(() => claimCandidates(section.markdown), [section.markdown]);
-  const approved = sources.filter(source => /^https?:\/\//i.test(source.url));
+  const approved = sources?.filter(source => /^https?:\/\//i.test(source.url));
   return <details className="claim-review">
     <summary>Claim review ({claims.length} flagged)</summary>
     {!claims.length && <p className="caption">No candidate claims flagged.</p>}
-    {claims.length > 0 && <div className="claim-review-grid">
+    {claims.length > 0 && <div className={approved ? "claim-review-grid" : "claim-review-list"}>
       <ol>{claims.map((claim, index) => <li key={claim}>
         <p className="claim-excerpt">{claim}</p>
         <label>Claim {index + 1} review
@@ -47,12 +47,12 @@ export default function ClaimReview({ section, sources, onChange }: {
           </select>
         </label>
       </li>)}</ol>
-      <div><h3>Approved source excerpts</h3>
+      {approved && <div><h3>Approved source excerpts</h3>
         {approved.length ? <ul>{approved.map((source, index) => <li key={index}>
           <a href={source.url} target="_blank" rel="noreferrer">{source.title || source.url}</a>
           {source.snippet && <p className="caption">{source.snippet}</p>}
         </li>)}</ul> : <p>No approved sources.</p>}
-      </div>
+      </div>}
     </div>}
   </details>;
 }
