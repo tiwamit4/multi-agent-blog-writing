@@ -89,6 +89,7 @@ export type RunSnapshot = {
   elapsed_seconds: number;
   current_state: RunState;
   error?: string | null;
+  rerun_reason?: string | null;
   node_counts: Record<string, number>;
   logs: string[];
   metrics: Record<string, unknown>;

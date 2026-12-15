@@ -131,7 +131,7 @@ def test_decide_images_skips_invalid_image_plan(sample_state, monkeypatch) -> No
 
     assert result["md_with_placeholders"] == "# Article\n\nBody."
     assert result["image_specs"] == []
-    assert "Image planning skipped" in result["research_errors"][0]
+    assert result["image_errors"] == ["Image planning failed."]
 
 
 def test_articles_with_the_same_title_are_stored_per_run(

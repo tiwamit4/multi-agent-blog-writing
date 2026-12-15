@@ -168,6 +168,8 @@ The FastAPI adapter exposes the same human checkpoints for React:
 - POST /runs/{run_id}/approve-outline starts section draft generation
 - POST /runs/{run_id}/regenerate-section rewrites one section draft
 - POST /runs/{run_id}/approve-sections builds the final article
+- POST /runs/{run_id}/rerun starts a new attempt for a failed, interrupted,
+  cancelled, or eligible partially completed stage without repeating earlier approvals
 
 Persistence
 

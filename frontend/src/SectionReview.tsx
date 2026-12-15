@@ -131,7 +131,8 @@ export default function SectionReview({ runId, sections, tasks, evidence, initia
         <header className="review-editor-heading">
           <div><span className="caption">Section {selected.index + 1} of {rows.length}</span>
             <h3 ref={editorHeading} tabIndex={-1}>{selected.title}</h3></div>
-          <button type="button" disabled={disabled} onClick={() => onRegenerate(selected.section.task_id)}>Regenerate</button>
+          <button type="button" className="review-regenerate" disabled={disabled}
+            onClick={() => onRegenerate(selected.section.task_id)}>Regenerate</button>
         </header>
         <div className="review-toolbar">
           <div className="review-mode" role="group" aria-label="Section view">

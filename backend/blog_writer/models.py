@@ -200,6 +200,7 @@ class State(TypedDict):
     merged_md: str
     md_with_placeholders: str
     image_specs: List[dict]
+    image_errors: List[str]
     artifact_path: str
     article_version_id: str
     final: str

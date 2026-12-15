@@ -2,7 +2,8 @@ import { useEffect, useState } from "react";
 import StudioMark from "./StudioMark";
 import SourceDate from "./SourceDate";
 import ExecutionLogs from "./ExecutionLogs";
-import { cancelRun, deleteDiscoveryRun, listRuns, startDiscovery } from "./api";
+import RerunNotice from "./RerunNotice";
+import { cancelRun, deleteDiscoveryRun, listRuns, rerunStage, startDiscovery } from "./api";
 import { terminalStatuses, useRunProgress } from "./useRunProgress";
 import type { DiscoveryIdea, RunSnapshot } from "./types";
 
@@ -94,6 +95,11 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
       await refreshHistory();
     });
   }
+  async function repeatDiscovery(id: string) {
+    const result = await rerunStage(id);
+    setSelectedHistoryId("");
+    setRun(null); setPollError(""); setRunId(result.run_id);
+  }
   return <main className="app-shell">
     <aside className="sidebar">
       <StudioMark />
@@ -122,6 +128,7 @@ export default function DiscoveryWorkspace({ onWorkspace, onWrite }: {
       <h1>Technical Topic Discovery</h1>
       <p className="caption">Search current technical coverage, identify under-served angles, and rank ideas grounded in source evidence.</p>
       {(error || pollError || run?.error) && <div role="alert" className="notice error">{error || pollError || run?.error}</div>}
+      <RerunNotice run={run} disabled={busy || active} onRerun={id => void act(() => repeatDiscovery(id))} />
       {active && <div className="notice running" role="status"><span className="spinner" /> Discovering and ranking topics…<button disabled={busy} onClick={() => void act(async () => { setRun(await cancelRun(runId)); })}>Cancel run</button></div>}
       {!run && !active && <p className="empty-state">Choose a technology or domain in the sidebar to discover article opportunities.</p>}
       {run && <><p className="caption">Status: {run.status} · Elapsed: {run.elapsed_seconds.toFixed(1)}s · LLM calls: {String(run.metrics.llm_calls ?? 0)}</p>

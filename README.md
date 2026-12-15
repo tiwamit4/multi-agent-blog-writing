@@ -171,6 +171,10 @@ Bun's native HTTP server and HTML bundler to serve React, with hot reloading.
 Browser requests to `/api/*` are forwarded to the existing Python API.
 In the Blog Writer sidebar, use **Past blogs** to open finished articles or
 **Workflow history** to revisit saved stages. On mobile, both are under **History**.
+**+ New article** opens a fresh form in the writing workspace without removing
+any saved work.
+Use **Rerun stage** after a failure or interruption to repeat just that stage
+with its saved inputs. Previous attempts remain in history.
 Deleting a blog from either section requires confirmation and removes its saved
 runs and output.
 Open a finished blog to see the rendered article and its images. **Download ZIP**

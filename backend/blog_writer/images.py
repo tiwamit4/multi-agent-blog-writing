@@ -87,12 +87,11 @@ def decide_images(state: State) -> dict:
         validate_image_plan(merged_md, image_plan)
     except Exception as error:
         # Image planning should not block the article if the markdown was changed.
-        warnings = list(state.get("research_errors") or [])
-        warnings.append(f"Image planning skipped: {str(error)[:300]}")
+        event(f"Image planning skipped: {type(error).__name__}", level=logging.WARNING)
         return {
             "md_with_placeholders": merged_md,
             "image_specs": [],
-            "research_errors": warnings,
+            "image_errors": ["Image planning failed."],
         }
 
     return {
@@ -200,6 +199,7 @@ def generate_and_place_images(state: State) -> dict:
     if version:
         images_dir /= version
     images_dir.mkdir(parents=True, exist_ok=True)
+    image_errors: list[str] = []
 
     for spec in image_specs:
         placeholder = spec["placeholder"]
@@ -212,7 +212,9 @@ def generate_and_place_images(state: State) -> dict:
                     image_bytes = _gemini_generate_image_bytes(spec["prompt"], spec["size"], spec["quality"])
                 atomic_write_bytes(output_path, image_bytes)
             except Exception as error:
-                logging.getLogger(__name__).warning("Skipping article image %s (%s)", filename, type(error).__name__)
+                message = f"Could not generate {filename} ({type(error).__name__})."
+                image_errors.append(message)
+                event(message, level=logging.WARNING)
                 markdown = markdown.replace(placeholder, "")
                 if getattr(error, "code", None) == 429:
                     event("image quota reached; skipping remaining images", level=logging.WARNING)
@@ -229,4 +231,5 @@ def generate_and_place_images(state: State) -> dict:
     return {
         "artifact_path": project_relative(article_path),
         "final": markdown,
+        "image_errors": image_errors,
     }

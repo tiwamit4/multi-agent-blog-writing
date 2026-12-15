@@ -9,6 +9,7 @@ import {
   startEvidence,
   listRuns,
   cancelRun,
+  rerunStage,
   deleteBlog
 } from "./api";
 import DiscoveryWorkspace from "./DiscoveryWorkspace";
@@ -18,11 +19,14 @@ import PastBlogs from "./PastBlogs";
 import StudioMark from "./StudioMark";
 import WritingProgress from "./WritingProgress";
 import RunDetails from "./RunDetails";
+import RerunNotice from "./RerunNotice";
 import SectionReview from "./SectionReview";
 import SourceDate from "./SourceDate";
 import { terminalStatuses, useRunProgress } from "./useRunProgress";
 import { clearBlogDrafts, readDraft, saveDraft, type ReviewDraft } from "./reviewDrafts";
 import type { EvidenceItem, Plan, ResearchMode, RunSnapshot, SectionDraft } from "./types";
+
+const lastReviewKey = "blog-writer:last-review";
 
 export function groupBlogRuns(runs: RunSnapshot[]) {
   const groups = new Map<string, RunSnapshot[]>();
@@ -79,12 +83,15 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   const hydratedRunId = useRef<string | null>(null);
   const workspaceRef = useRef<HTMLElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const topicRef = useRef<HTMLTextAreaElement>(null);
+  const handledHandoff = useRef(0);
+  const [focusBrief, setFocusBrief] = useState(false);
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [planJson, setPlanJson] = useState("");
   const [sections, setSections] = useState<SectionDraft[]>([]);
   const [saveStatus, setSaveStatus] = useState("");
   const [resumeId, setResumeId] = useState(() => {
-    try { return sessionStorage.getItem("blog-writer:last-review") || ""; } catch { return ""; }
+    try { return sessionStorage.getItem(lastReviewKey) || ""; } catch { return ""; }
   });
   useEffect(() => {
     if (!resumeId || runId) return;
@@ -107,8 +114,17 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   const isActive = Boolean(runId && (!run || run.run_id !== runId || !terminalStatuses.has(run.status)));
 
   useEffect(() => {
-    if (handoff.version) { setTopic(handoff.topic); setAsOf(handoff.date); }
-  }, [handoff]);
+    if (workspace !== "Blog Writer" || handoff.version === handledHandoff.current || busy || isActive) return;
+    handledHandoff.current = handoff.version;
+    openBrief(handoff.topic, handoff.date);
+  }, [workspace, handoff, busy, isActive]);
+
+  useEffect(() => {
+    if (!focusBrief || runId) return;
+    scrollWorkspaceToStart();
+    topicRef.current?.focus({ preventScroll: true });
+    setFocusBrief(false);
+  }, [focusBrief, runId]);
 
   async function refreshHistory() {
     try { setSavedRuns((await listRuns()).filter(item => item.phase !== "discovery")); setHistoryError(""); }
@@ -133,10 +149,34 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   function openReview(snapshot: RunSnapshot) {
     if (snapshot.phase === "finalizing") setResultTab("Preview");
     if (snapshot.run_id !== runId) openRun(snapshot);
+    scrollWorkspaceToStart();
+  }
+
+  function scrollWorkspaceToStart() {
     const pane = workspaceRef.current;
     if (!pane) return;
     if (getComputedStyle(pane).overflowY === "auto") pane.scrollTo({ top: 0 });
     else pane.scrollIntoView({ block: "start" });
+  }
+
+  function openBrief(newTopic = "", newDate = today()) {
+    setRun(null);
+    setRunId("");
+    setResumeId("");
+    hydratedRunId.current = null;
+    setTopic(newTopic);
+    setAsOf(newDate);
+    setResearchMode("auto");
+    setResearchDays("");
+    setEvidence([]);
+    setPlanJson("");
+    setSections([]);
+    setResultTab("Preview");
+    setError("");
+    setApprovalError("");
+    setPollError("");
+    setSaveStatus("");
+    setFocusBrief(true);
   }
 
   async function removeBlog(snapshot: RunSnapshot) {
@@ -159,10 +199,11 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   }
 
   useEffect(() => {
-    if (runId) {
-      try { sessionStorage.setItem("blog-writer:last-review", runId); } catch { /* Optional tab restoration. */ }
-    }
-  }, [runId]);
+    try {
+      if (runId) sessionStorage.setItem(lastReviewKey, runId);
+      else if (!resumeId) sessionStorage.removeItem(lastReviewKey);
+    } catch { /* Optional tab restoration. */ }
+  }, [runId, resumeId]);
   useRunProgress(runId, !isActive, setRun, setPollError);
 
   useEffect(() => {
@@ -218,6 +259,13 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     setRunId(result.run_id);
   }
 
+  async function repeatStage(id: string) {
+    const result = await rerunStage(id);
+    setRun(null);
+    setPollError("");
+    setRunId(result.run_id);
+  }
+
   async function approveEvidenceStep() {
     const kept = evidence.filter((item) => item.title.trim() && item.url.trim());
     const result = await approveSources(runId, kept);
@@ -256,7 +304,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     event.preventDefault();
     if (!busy && !isActive) void performAction(startRun);
   }}>
-    <label className="brief-topic">Topic<textarea required value={topic} onChange={event => setTopic(event.target.value)}
+    <label className="brief-topic">Topic<textarea ref={topicRef} required value={topic} onChange={event => setTopic(event.target.value)}
       rows={4} placeholder="What would you like to write about?" /></label>
     <fieldset className="brief-options">
       <legend>Research settings</legend>
@@ -315,9 +363,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
         <label>Workspace<select value={workspace} onChange={event => onWorkspace(event.target.value)}>
           <option>Blog Writer</option><option>Topic Discovery</option>
         </select></label>
-        {runId && <details className="new-brief" open={Boolean(handoff.version) || undefined}>
-          <summary>Create a blog</summary>{brief}
-        </details>}
+        {runId && <button className="new-blog" type="button" disabled={busy || isActive}
+          onClick={() => openBrief()}><span aria-hidden="true">+</span>{" New article"}</button>}
         <div className="sidebar-history">{renderHistory(openReview)}</div>
       </aside>
 
@@ -331,10 +378,11 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           })}</HistoryDrawer>
           <WritingProgress run={run} savedRuns={savedRuns} disabled={busy || isActive} onOpen={openReview} />
         </header>
-        {!runId && <section className="brief-section"><h2>Create a blog</h2>{brief}</section>}
+        {!runId && <section className="brief-section"><h2>New article</h2>{brief}</section>}
         {(error || pollError || run?.error) && (
           <div role="alert" className="notice error">{error || pollError || run?.error}</div>
         )}
+        <RerunNotice run={run} disabled={busy || isActive} onRerun={id => void performAction(() => repeatStage(id))} />
 
         {run && !finalMarkdown && <section className="document-heading" aria-label="Current blog">
           <p className="document-status" data-status={run.status}>

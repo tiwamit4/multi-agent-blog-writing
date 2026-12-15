@@ -27,6 +27,7 @@ test("section review starts with one editor and navigation for every draft", () 
   expect(html).toContain("First draft content.");
   expect(html).not.toContain("Second draft content.");
   expect(html).toContain("Section 2");
+  expect(html).toContain('class="review-regenerate">Regenerate</button>');
   expect(html).toContain("Approved report");
   expect(html).toContain('Source date: <time dateTime="2026-06-20">2026-06-20</time>');
   expect(html).toContain("Date unknown");

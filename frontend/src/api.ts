@@ -101,6 +101,12 @@ export function cancelRun(runId: string) {
   return request<RunSnapshot>(`/runs/${runId}/cancel`, { method: "POST" });
 }
 
+export function rerunStage(runId: string) {
+  return request<{ run_id: string; phase: string; status: string }>(
+    `/runs/${encodeURIComponent(runId)}/rerun`, { method: "POST" },
+  );
+}
+
 export function deleteBlog(runId: string) {
   return request<{ deleted_runs: number }>(`/runs/${runId}/blog`, { method: "DELETE" });
 }

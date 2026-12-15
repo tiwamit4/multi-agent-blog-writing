@@ -5,6 +5,7 @@ import ArticlePreview from "../../frontend/src/ArticlePreview";
 import OutlineEditor from "../../frontend/src/OutlineEditor";
 import PastBlogs from "../../frontend/src/PastBlogs";
 import RunDetails from "../../frontend/src/RunDetails";
+import RerunNotice from "../../frontend/src/RerunNotice";
 import WritingProgress, { writingStages } from "../../frontend/src/WritingProgress";
 import type { Plan } from "../../frontend/src/types";
 import { DiscoveryResults, discoveryPrompt } from "../../frontend/src/DiscoveryWorkspace";
@@ -22,11 +23,13 @@ test("history groups phases by blog identity, not by matching titles", () => {
 
 test("initial workspace shows blog creation and saved-run controls", () => {
   const html = renderToStaticMarkup(<App />);
-  for (const label of ["Blog Writing Agent", "Create a blog", "Past blogs", "Workflow history", "Refresh history", "Gather evidence"]) {
+  for (const label of ["Blog Writing Agent", "New article", "Past blogs", "Workflow history", "Refresh history", "Gather evidence"]) {
     expect(html).toContain(label);
   }
   expect(html).toContain("Research settings");
   expect(html).not.toContain("Run details");
+  expect(html).not.toMatch(/<aside class="sidebar"[^>]*>(?:(?!<\/aside>).)*class="topic-brief"/);
+  expect(html).toContain('<section class="brief-section"><h2>New article</h2><form class="topic-brief">');
   expect(html).toMatch(/<header class="workspace-heading">.*<ol class="workflow-track"/);
   expect(html).toContain('<aside class="sidebar" aria-label="Blog navigation" tabindex="0">');
   expect(html).toContain('<section class="workspace writing-desk" aria-labelledby="writer-heading" tabindex="0">');
@@ -47,6 +50,20 @@ test("run details keep metrics and logs available and open during generation", (
   for (const label of ["section regeneration", "Input tokens", "200", "2.5s", "Execution logs (1)", "Draft generation started"]) {
     expect(live).toContain(label);
   }
+});
+
+test("rerun is offered for recoverable stages and disabled while work is active", () => {
+  const run: RunSnapshot = {
+    run_id: "failed-outline", phase: "planning", status: "failed", elapsed_seconds: 1,
+    target_word_range: [120, 300], current_state: {}, metrics: {}, logs: [], node_counts: {},
+  };
+  const render = (snapshot: RunSnapshot, disabled: boolean) => renderToStaticMarkup(
+    <RerunNotice run={snapshot} disabled={disabled} onRerun={() => {}} />,
+  );
+  expect(render(run, false)).toBe("");
+  const retryable = { ...run, rerun_reason: "This stage failed." };
+  expect(render(retryable, false)).toContain('>Rerun stage</button>');
+  expect(render(retryable, true)).toContain('disabled=""');
 });
 
 test("past blogs starts collapsed and offers more after the three newest saved articles", () => {

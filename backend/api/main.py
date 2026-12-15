@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from io import BytesIO
 from pathlib import Path, PurePosixPath
+from threading import Lock
 from typing import Any
 from uuid import uuid4
 import mimetypes
@@ -33,7 +34,9 @@ from blog_writer.blog_deletion import (
     delete_saved_blog as delete_blog_record,
 )
 from blog_writer.workflow import (
+    discovery_state,
     initial_state,
+    rerun_inputs,
     state_with_evidence as _state_with_evidence,
     state_with_plan as _state_with_plan,
     state_with_sections as _state_with_sections,
@@ -68,6 +71,28 @@ app.add_middleware(
 
 configure_terminal_logging()
 ACTIVE_JOBS: dict[str, GraphJob] = {}
+RERUN_LOCK = Lock()
+
+
+def _rerun_reason(phase: str, status: str, state: dict[str, Any]) -> str | None:
+    """Expose recoverable stage failures without treating review blockers as failures."""
+    if status == "failed":
+        return "This stage failed. You can rerun it with the same inputs."
+    if status in {"cancelled", "interrupted"}:
+        return f"This stage was {status}. You can rerun it with the same inputs."
+    if status != "completed":
+        return None
+    if (phase == "evidence" and state.get("research_errors")) or (
+        phase == "discovery" and state.get("discovery_errors")
+    ):
+        return "One or more searches failed. You can use the available results or rerun this stage."
+    if phase == "section_regeneration" and state.get("section_regeneration_warning"):
+        return "No replacement draft was returned. You can rerun this section."
+    if phase == "finalizing" and (state.get("image_errors") or any(
+        warning.startswith("Image planning skipped:") for warning in state.get("research_errors", [])
+    )):
+        return "The article is available, but image generation did not finish. You can rerun this stage."
+    return None
 
 
 def _jsonable(value: Any) -> Any:
@@ -77,13 +102,15 @@ def _jsonable(value: Any) -> Any:
 
 def _snapshot_response(snapshot: dict[str, Any]) -> RunSnapshotResponse:
     """Normalize live job snapshots and persisted records into one response shape."""
+    state = snapshot.get("current_state") or snapshot.get("state") or {}
     return RunSnapshotResponse(
         run_id=snapshot.get("id") or snapshot.get("run_id"),
         phase=snapshot["phase"],
         status=snapshot["status"],
         elapsed_seconds=float(snapshot.get("elapsed_seconds", 0.0)),
-        current_state=_jsonable(snapshot.get("current_state") or snapshot.get("state") or {}),
+        current_state=_jsonable(state),
         error=snapshot.get("error"),
+        rerun_reason=_rerun_reason(snapshot["phase"], snapshot["status"], state),
         node_counts=_jsonable(snapshot.get("node_counts", {})),
         logs=list(snapshot.get("logs", [])),
         metrics=_jsonable(snapshot.get("metrics", {})),
@@ -138,7 +165,7 @@ def _start_phase(graph: Any, state: dict[str, Any], phase: str) -> RunStartRespo
     run_id = uuid4().hex
     if phase == "finalizing":
         state = {**state, "article_version_id": run_id}
-    job = GraphJob(graph, state, phase, run_id=run_id).start()
+    job = GraphJob(graph, state, phase, run_id=run_id, store=run_store).start()
     ACTIVE_JOBS[job.id] = job
     snapshot = job.snapshot()
     return RunStartResponse(
@@ -167,17 +194,7 @@ def start_evidence_run(payload: StartEvidenceRequest) -> RunStartResponse:
 @app.post("/runs/discovery", response_model=RunStartResponse)
 def start_discovery_run(payload: StartDiscoveryRequest) -> RunStartResponse:
     """Discover and rank technical topics using the shared agent graph."""
-    state = {
-        "seed_topic": payload.seed_topic,
-        "as_of": payload.as_of.isoformat(),
-        "lookback_days": payload.lookback_days,
-        "max_ideas": payload.max_ideas,
-        "discovery_queries": [],
-        "raw_results": [],
-        "discovery_errors": [],
-        "idea_candidates": [],
-        "ranked_ideas": [],
-    }
+    state = discovery_state(payload.seed_topic, payload.as_of.isoformat(), payload.lookback_days, payload.max_ideas)
     return _start_phase(discovery_app, state, "discovery")
 
 
@@ -306,6 +323,35 @@ def cancel_run(run_id: str) -> RunSnapshotResponse:
         raise HTTPException(status_code=404, detail="Active run not found.")
     job.cancel()
     return _snapshot_response(job.snapshot())
+
+
+@app.post("/runs/{run_id}/rerun", response_model=RunStartResponse)
+def rerun_stage(run_id: str) -> RunStartResponse:
+    """Start a fresh attempt at the same phase, preserving the previous run."""
+    with RERUN_LOCK:
+        record = run_store.get_run(run_id)
+        if record is None:
+            raise HTTPException(status_code=404, detail="Run not found.")
+        phase, status, state = record["phase"], record["status"], record["state"]
+        graph = {
+            "evidence": evidence_app,
+            "planning": planning_app,
+            "writing": writing_app,
+            "section_regeneration": section_draft_regeneration_app,
+            "finalizing": finalizing_app,
+            "discovery": discovery_app,
+        }.get(phase)
+        if graph is None or not _rerun_reason(phase, status, state):
+            raise HTTPException(status_code=409, detail="This stage does not have a failure to rerun.")
+        blog_id = state.get("blog_id")
+        if blog_id and any(row["status"] in {"created", "running", "cancelling"}
+                           for row in run_store.get_blog_runs(blog_id)):
+            raise HTTPException(status_code=409, detail="Wait for the active stage of this blog to finish.")
+        try:
+            inputs = rerun_inputs(phase, state)
+        except (KeyError, ValueError) as error:
+            raise HTTPException(status_code=409, detail="The saved run is missing inputs required to rerun.") from error
+        return _start_phase(graph, inputs, phase)
 
 
 @app.post("/runs/{run_id}/approve-sources", response_model=RunStartResponse)

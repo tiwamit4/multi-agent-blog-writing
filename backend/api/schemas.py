@@ -88,6 +88,7 @@ class RunSnapshotResponse(BaseModel):
     elapsed_seconds: float = 0.0
     current_state: dict[str, Any] = Field(default_factory=dict)
     error: str | None = None
+    rerun_reason: str | None = None
     node_counts: dict[str, int] = Field(default_factory=dict)
     logs: list[str] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)
