@@ -17,7 +17,7 @@ import OutlineEditor from "./OutlineEditor";
 import PastBlogs from "./PastBlogs";
 import StudioMark from "./StudioMark";
 import WritingProgress from "./WritingProgress";
-import ExecutionLogs from "./ExecutionLogs";
+import RunDetails from "./RunDetails";
 import SectionReview from "./SectionReview";
 import SourceDate from "./SourceDate";
 import { terminalStatuses, useRunProgress } from "./useRunProgress";
@@ -133,7 +133,10 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   function openReview(snapshot: RunSnapshot) {
     if (snapshot.phase === "finalizing") setResultTab("Preview");
     if (snapshot.run_id !== runId) openRun(snapshot);
-    workspaceRef.current?.scrollIntoView({ block: "start" });
+    const pane = workspaceRef.current;
+    if (!pane) return;
+    if (getComputedStyle(pane).overflowY === "auto") pane.scrollTo({ top: 0 });
+    else pane.scrollIntoView({ block: "start" });
   }
 
   async function removeBlog(snapshot: RunSnapshot) {
@@ -253,17 +256,20 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     event.preventDefault();
     if (!busy && !isActive) void performAction(startRun);
   }}>
-    <label>Topic<textarea required value={topic} onChange={event => setTopic(event.target.value)}
+    <label className="brief-topic">Topic<textarea required value={topic} onChange={event => setTopic(event.target.value)}
       rows={4} placeholder="What would you like to write about?" /></label>
-    <div className="form-columns">
-      <label>As-of date<input required value={asOf} type="date" onChange={event => setAsOf(event.target.value)} /></label>
-      <label>Web research<select value={researchMode} onChange={event => setResearchMode(event.target.value as ResearchMode)}>
-        <option value="auto">Auto</option><option value="always">Always search</option><option value="never">No web search</option>
-      </select></label>
-      <label>Freshness (days)<input type="number" min={1} max={365} step={1} placeholder="Auto"
-        value={researchDays} disabled={researchMode === "never"} onChange={event => setResearchDays(event.target.value)} /></label>
-    </div>
-    <div><button type="submit" className="primary" disabled={isActive || busy || !topic.trim()}>Gather evidence</button></div>
+    <fieldset className="brief-options">
+      <legend>Research settings</legend>
+      <div className="form-columns">
+        <label>As-of date<input required value={asOf} type="date" onChange={event => setAsOf(event.target.value)} /></label>
+        <label>Web research<select value={researchMode} onChange={event => setResearchMode(event.target.value as ResearchMode)}>
+          <option value="auto">Auto</option><option value="always">Always search</option><option value="never">No web search</option>
+        </select></label>
+        <label>Freshness (days)<input type="number" min={1} max={365} step={1} placeholder="Auto"
+          value={researchDays} disabled={researchMode === "never"} onChange={event => setResearchDays(event.target.value)} /></label>
+      </div>
+    </fieldset>
+    <div className="brief-submit"><button type="submit" className="primary" disabled={isActive || busy || !topic.trim()}>Gather evidence</button></div>
   </form>;
 
   function renderHistory(onSelect: typeof openReview) {
@@ -304,7 +310,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
 
   return (
     <main className="app-shell writer-shell">
-      <aside className="sidebar">
+      <aside className="sidebar" aria-label="Blog navigation" tabIndex={0}>
         <StudioMark />
         <label>Workspace<select value={workspace} onChange={event => onWorkspace(event.target.value)}>
           <option>Blog Writer</option><option>Topic Discovery</option>
@@ -315,9 +321,9 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
         <div className="sidebar-history">{renderHistory(openReview)}</div>
       </aside>
 
-      <section className="workspace" ref={workspaceRef}>
+      <section className="workspace writing-desk" ref={workspaceRef} aria-labelledby="writer-heading" tabIndex={0}>
         <header className="workspace-heading">
-          <h1 ref={headingRef} tabIndex={-1}>Blog Writing Agent</h1>
+          <h1 id="writer-heading" ref={headingRef} tabIndex={-1}>Blog Writing Agent</h1>
           <HistoryDrawer>{close => renderHistory(snapshot => {
             close();
             openReview(snapshot);
@@ -330,20 +336,12 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           <div role="alert" className="notice error">{error || pollError || run?.error}</div>
         )}
 
-        {run && <div className="status-bar">
-          <div>
-            <span className="label">Phase</span>
-            <strong>{run?.phase ?? "idle"}</strong>
-          </div>
-          <div>
-            <span className="label">Status</span>
-            <strong>{run?.status ?? "ready"}</strong>
-          </div>
-          <div>
-            <span className="label">Elapsed</span>
-            <strong>{run ? `${run.elapsed_seconds.toFixed(1)}s` : "0.0s"}</strong>
-          </div>
-        </div>}
+        {run && !finalMarkdown && <section className="document-heading" aria-label="Current blog">
+          <p className="document-status" data-status={run.status}>
+            {run.status === "completed" ? "Ready for review" : run.status.replaceAll("_", " ")}
+          </p>
+          <h2>{plan?.blog_title || run.current_state.topic || topic || "Untitled blog"}</h2>
+        </section>}
 
         {isActive && <div className="notice running" role="status"><span className="spinner" /> {run ? `Running ${run.phase.replaceAll("_", " ")}` : "Loading run"}
           <button disabled={busy} onClick={() => void performAction(async () => { setRun(await cancelRun(runId)); })}>Cancel run</button>
@@ -423,12 +421,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
         )}
 
           </fieldset>}
-        {run && <section className="panel"><h2>Usage and performance</h2><div className="metrics-grid">
-          {[ ["Input tokens", Number(run.metrics.input_tokens ?? 0).toLocaleString()], ["Output tokens", Number(run.metrics.output_tokens ?? 0).toLocaleString()], ["LLM calls", String(run.metrics.llm_calls ?? 0)], ["Elapsed", `${run.elapsed_seconds.toFixed(1)}s`] ].map(([label, value]) => <div key={label}><span className="label">{label}</span><strong>{value}</strong></div>)}
-        </div><p className="caption">Metrics for this phase.</p></section>}
-
         {finalMarkdown && (
-          <section className="panel">
+          <section className="panel full-article">
             <header>
               <h2>Generated blog</h2>
               <div className="result-actions"><button onClick={() => {
@@ -448,9 +442,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
           </section>
         )}
 
-        {run?.logs?.length ? (
-          <ExecutionLogs logs={run.logs} />
-        ) : null}
+        {run && <RunDetails key={run.run_id} run={run} active={isActive} />}
       </section>
     </main>
   );

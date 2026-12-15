@@ -4,6 +4,7 @@ import App, { groupBlogRuns } from "../../frontend/src/App";
 import ArticlePreview from "../../frontend/src/ArticlePreview";
 import OutlineEditor from "../../frontend/src/OutlineEditor";
 import PastBlogs from "../../frontend/src/PastBlogs";
+import RunDetails from "../../frontend/src/RunDetails";
 import WritingProgress, { writingStages } from "../../frontend/src/WritingProgress";
 import type { Plan } from "../../frontend/src/types";
 import { DiscoveryResults, discoveryPrompt } from "../../frontend/src/DiscoveryWorkspace";
@@ -24,10 +25,28 @@ test("initial workspace shows blog creation and saved-run controls", () => {
   for (const label of ["Blog Writing Agent", "Create a blog", "Past blogs", "Workflow history", "Refresh history", "Gather evidence"]) {
     expect(html).toContain(label);
   }
-  expect(html).not.toContain("Usage and performance");
+  expect(html).toContain("Research settings");
+  expect(html).not.toContain("Run details");
   expect(html).toMatch(/<header class="workspace-heading">.*<ol class="workflow-track"/);
+  expect(html).toContain('<aside class="sidebar" aria-label="Blog navigation" tabindex="0">');
+  expect(html).toContain('<section class="workspace writing-desk" aria-labelledby="writer-heading" tabindex="0">');
   expect(html).toContain('class="history-trigger" aria-haspopup="dialog"');
   expect(html).toContain('class="history-drawer" aria-labelledby=');
+});
+
+test("run details keep metrics and logs available and open during generation", () => {
+  const run: RunSnapshot = {
+    run_id: "test", phase: "section_regeneration", status: "running", elapsed_seconds: 2.5,
+    target_word_range: [120, 300], current_state: {}, metrics: { input_tokens: 200, llm_calls: 1 },
+    logs: ["Draft generation started"], node_counts: {},
+  };
+  const render = (active: boolean) => renderToStaticMarkup(<RunDetails run={run} active={active} />);
+  expect(render(false)).toContain('<details class="run-details"><summary>Run details</summary>');
+  const live = render(true);
+  expect(live).toContain('<details class="run-details" open="">');
+  for (const label of ["section regeneration", "Input tokens", "200", "2.5s", "Execution logs (1)", "Draft generation started"]) {
+    expect(live).toContain(label);
+  }
 });
 
 test("past blogs starts collapsed and offers more after the three newest saved articles", () => {

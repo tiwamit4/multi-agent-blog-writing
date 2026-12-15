@@ -133,9 +133,12 @@ export default function SectionReview({ runId, sections, tasks, evidence, initia
             <h3 ref={editorHeading} tabIndex={-1}>{selected.title}</h3></div>
           <button type="button" disabled={disabled} onClick={() => onRegenerate(selected.section.task_id)}>Regenerate</button>
         </header>
-        <div className="review-mode" role="group" aria-label="Section view">
-          <button type="button" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>Edit</button>
-          <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>Preview</button>
+        <div className="review-toolbar">
+          <div className="review-mode" role="group" aria-label="Section view">
+            <button type="button" aria-pressed={mode === "edit"} onClick={() => setMode("edit")}>Edit</button>
+            <button type="button" aria-pressed={mode === "preview"} onClick={() => setMode("preview")}>Preview</button>
+          </div>
+          <span className="review-state" data-status={selected.status}>{labels[selected.status]}</span>
         </div>
         {mode === "edit"
           ? <textarea aria-label={`Draft: ${selected.title}`} value={selected.section.markdown}
