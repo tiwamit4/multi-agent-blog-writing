@@ -177,7 +177,8 @@ Use **Rerun stage** after a failure or interruption to repeat just that stage
 with its saved inputs. Previous attempts remain in history.
 Deleting a blog from either section requires confirmation and removes its saved
 runs and output.
-Open a finished blog to see the rendered article and its images. **Download ZIP**
+New articles put numbered citations in the text and keep approved source links
+under **Sources** at the end. Open a finished blog to see its preview. **Download ZIP**
 includes the Markdown and generated images with working relative image paths.
 Only when starting Bun separately, set `API_BASE_URL` in `frontend/.env` to change the backend URL.
 After installing Bun on Windows, reopen PowerShell so `bun` is available on PATH.

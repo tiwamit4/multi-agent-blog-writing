@@ -26,7 +26,7 @@ from blog_writer.graph import (
 )
 from blog_writer.jobs import GraphJob, TERMINAL_JOB_STATUSES
 from blog_writer.persistence import run_store
-from blog_writer.section_markdown import has_section_body, section_parser
+from blog_writer.section_markdown import has_section_body, link_destinations, section_parser
 from blog_writer.paths import IMAGES_ROOT, RUNS_ROOT, is_within, safe_slug
 from blog_writer.blog_deletion import (
     BlogDeleteConflictError,
@@ -427,8 +427,7 @@ def _section_readiness(reviewed: dict) -> list[SectionReadiness]:
     checks = []
     for task in reviewed["plan"].tasks:
         tokens = section_parser.parse(sections[task.id])
-        links = {child.attrGet("href") for token in tokens for child in token.children or []
-                 if child.type == "link_open"}
+        links = set(link_destinations(tokens))
         checks.append(SectionReadiness(
             task_id=task.id, has_body=has_section_body(tokens), requires_citations=task.requires_citations,
             linked_source_indexes=[index for index, url in approved.items() if url in links],

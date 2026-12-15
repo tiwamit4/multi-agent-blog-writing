@@ -17,6 +17,7 @@ from .clients import llm
 from .structured import invoke_structured
 from .trace import event, operation
 from .models import GlobalImagePlan, State
+from .section_markdown import append_cited_sources
 from .paths import (
     atomic_write_bytes,
     atomic_write_text,
@@ -167,11 +168,12 @@ def _gemini_generate_image_bytes(
     raise RuntimeError("No inline image bytes found in the Gemini response.")
 
 
-def _write_article(markdown: str, article_dir: Path) -> Path:
-    """Persist the final article markdown for one run."""
+def _save_article(markdown: str, article_dir: Path, state: State) -> dict[str, str]:
+    """Append sources last, then persist the same Markdown returned to the UI."""
+    final = append_cited_sources(markdown, state.get("evidence", []))
     article_path = article_dir / "article.md"
-    atomic_write_text(article_path, markdown)
-    return article_path
+    atomic_write_text(article_path, final)
+    return {"artifact_path": project_relative(article_path), "final": final}
 
 
 def generate_and_place_images(state: State) -> dict:
@@ -189,11 +191,7 @@ def generate_and_place_images(state: State) -> dict:
     image_specs = state.get("image_specs", []) or []
 
     if not image_specs:
-        article_path = _write_article(markdown, article_dir)
-        return {
-            "artifact_path": project_relative(article_path),
-            "final": markdown,
-        }
+        return _save_article(markdown, article_dir, state)
 
     images_dir = blog_images_dir(plan.blog_title, blog_id)
     if version:
@@ -227,9 +225,7 @@ def generate_and_place_images(state: State) -> dict:
         image_markdown = f"![{spec['alt']}]({image_path})\n*{spec['caption']}*"
         markdown = markdown.replace(placeholder, image_markdown)
 
-    article_path = _write_article(markdown, article_dir)
     return {
-        "artifact_path": project_relative(article_path),
-        "final": markdown,
+        **_save_article(markdown, article_dir, state),
         "image_errors": image_errors,
     }

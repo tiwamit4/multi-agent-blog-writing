@@ -73,6 +73,7 @@ Grounding:
   For each supported claim, attach a Markdown link ([Source](URL)).
   If unsupported, write "Not found in provided sources."
 - If requires_citations==true (hybrid tasks): cite Evidence URLs for external claims.
+- Use inline Markdown links for citations. Do not add numbered markers or a Sources list.
 
 Code:
 - If requires_code==true, include at least one minimal snippet.
