@@ -14,6 +14,7 @@ import {
 import DiscoveryWorkspace from "./DiscoveryWorkspace";
 import OutlineEditor from "./OutlineEditor";
 import StudioMark from "./StudioMark";
+import WritingProgress from "./WritingProgress";
 import ExecutionLogs from "./ExecutionLogs";
 import SectionReview from "./SectionReview";
 import SourceDate from "./SourceDate";
@@ -309,15 +310,14 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
       </aside>
 
       <section className="workspace">
-        <header className="workspace-heading"><h1>Blog Writing Agent</h1></header>
-        <ol className="workflow-track" aria-label="Writing progress">
-          {["Evidence", "Outline", "Sections", "Article"].map((label, index) => {
-            const phase = run?.phase;
-            const stage = phase === "finalizing" ? 3 : phase === "writing" || phase === "section_regeneration" ? 2 : phase === "planning" ? 1 : 0;
-            return <li key={label} aria-current={stage === index ? "step" : undefined}
-              className={index < stage ? "finished" : undefined}><span>{String(index + 1).padStart(2, "0")}</span>{label}</li>;
-          })}
-        </ol>
+        <header className="workspace-heading">
+          <h1>Blog Writing Agent</h1>
+          <WritingProgress run={run} savedRuns={savedRuns} disabled={busy || isActive}
+            onOpen={snapshot => {
+              if (snapshot.phase === "finalizing") setResultTab("Preview");
+              if (snapshot.run_id !== runId) openRun(snapshot);
+            }} />
+        </header>
         {!runId && <section className="brief-section"><h2>Create a blog</h2>{brief}</section>}
         {(error || pollError || run?.error) && (
           <div role="alert" className="notice error">{error || pollError || run?.error}</div>

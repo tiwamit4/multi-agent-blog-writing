@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import App, { groupBlogRuns } from "../../frontend/src/App";
 import ArticlePreview from "../../frontend/src/ArticlePreview";
 import OutlineEditor from "../../frontend/src/OutlineEditor";
+import WritingProgress, { writingStages } from "../../frontend/src/WritingProgress";
 import type { Plan } from "../../frontend/src/types";
 import { DiscoveryResults, discoveryPrompt } from "../../frontend/src/DiscoveryWorkspace";
 import type { DiscoveryIdea, RunSnapshot } from "../../frontend/src/types";
@@ -23,6 +24,57 @@ test("initial workspace shows blog creation and saved-run controls", () => {
     expect(html).toContain(label);
   }
   expect(html).not.toContain("Usage and performance");
+  expect(html).toContain('<header class="workspace-heading"><h1>Blog Writing Agent</h1><ol class="workflow-track"');
+});
+
+test("writing progress ticks only completed stages and keeps the active step visible", () => {
+  const run: RunSnapshot = {
+    run_id: "test", phase: "evidence", status: "running", elapsed_seconds: 0,
+    target_word_range: [120, 300], current_state: {}, metrics: {}, logs: [], node_counts: {},
+  };
+  const render = (snapshot: RunSnapshot) => renderToStaticMarkup(
+    <WritingProgress run={snapshot} savedRuns={[]} disabled={false} onOpen={() => {}} />
+  );
+  const ticks = (snapshot: RunSnapshot) => Array.from(render(snapshot).matchAll(/data-complete="(true|false)"/g), match => match[1] === "true");
+  expect(ticks(run)).toEqual([false, false, false, false]);
+  expect(ticks({ ...run, status: "completed" })).toEqual([true, false, false, false]);
+  const outline = { ...run, phase: "planning", status: "completed" };
+  expect(ticks(outline)).toEqual([true, true, false, false]);
+  expect(render(outline)).toContain('aria-current="step" data-complete="true"');
+  const plannedSections = { plan: { tasks: [{ id: 1 }, { id: 2 }] } as Plan, sections: [[1, "Draft"], [2, ""]] as [number, string][] };
+  expect(ticks({ ...outline, phase: "writing", current_state: plannedSections })).toEqual([true, true, false, false]);
+  expect(ticks({ ...outline, phase: "section_regeneration",
+    current_state: { ...plannedSections, sections: [[1, "Draft"], [2, "Revised draft"]] } })).toEqual([true, true, true, false]);
+  expect(ticks({ ...run, phase: "finalizing", status: "failed" })).toEqual([true, true, true, false]);
+  expect(ticks({ ...outline, phase: "finalizing", current_state: { final: "# Article" } })).toEqual([true, true, true, true]);
+});
+
+test("workflow navigation selects the latest saved step for the current blog", () => {
+  const saved = (run_id: string, phase: string, state: RunSnapshot["current_state"] = {}, status = "completed"): RunSnapshot => ({
+    run_id, phase, status, elapsed_seconds: 0, target_word_range: [120, 300],
+    current_state: { topic: "Same topic", blog_id: "blog-a", ...state }, metrics: {}, logs: [], node_counts: {},
+  });
+  const outline = saved("outline", "planning");
+  const drafts = saved("revised", "section_regeneration", { plan: { tasks: [{ id: 1 }] } as Plan, sections: [[1, ""]] });
+  const article = saved("article", "finalizing", { final: "# Article" });
+  const history = [
+    saved("other", "evidence", { blog_id: "blog-b" }),
+    saved("failed", "writing", {}, "failed"),
+    saved("empty-article", "finalizing"), article, drafts, saved("original", "writing"),
+    saved("new-outline", "planning"), outline, saved("sources", "evidence"),
+  ];
+  const stages = writingStages(outline, history);
+  expect(stages.map(stage => stage.target?.run_id)).toEqual(["sources", "outline", "revised", "article"]);
+  expect(stages.map(stage => stage.done)).toEqual([true, true, false, true]);
+  expect(stages.filter(stage => stage.current).map(stage => stage.label)).toEqual(["Outline"]);
+  const legacy = saved("legacy", "evidence", { blog_id: undefined });
+  expect(writingStages(legacy, history).map(stage => stage.target?.run_id)).toEqual(["legacy", undefined, undefined, undefined]);
+
+  const render = (disabled: boolean) => renderToStaticMarkup(
+    <WritingProgress run={outline} savedRuns={[outline, article]} disabled={disabled} onOpen={() => {}} />
+  );
+  expect(render(false).match(/class="workflow-step" disabled=""/g)).toHaveLength(2);
+  expect(render(true).match(/class="workflow-step" disabled=""/g)).toHaveLength(4);
 });
 
 test("discovery results show ranked ideas, grounded sources and blog handoff", () => {

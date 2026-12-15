@@ -98,12 +98,19 @@ a { color: #0068c9; }
 .studio-mark { display: flex; align-items: center; gap: .85rem; margin-bottom: 1rem; font-size: 1.25rem; font-weight: 700; }
 .paper-mark { display: inline-block; width: 23px; height: 28px; background: repeating-linear-gradient(0deg, transparent 0 5px, #fff 5px 7px) center / 12px 15px no-repeat, #126652; border-radius: 3px; box-shadow: -3px 3px white, -5px 5px #a35e30; margin-left: 5px; }
 .workspace-heading h1 { margin: 0; }
-.workspace-heading { border-bottom: 1px solid var(--border); padding-bottom: 1.2rem; }
-.workflow-track { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .75rem; }
-.workflow-track li { border-bottom: 3px solid var(--border); padding: .35rem 0 .85rem; color: var(--muted); font-size: .9rem; font-weight: 600; }
-.workflow-track li span { display: block; font: .75rem/1.8 monospace; }
-.workflow-track li[aria-current] { color: var(--accent); border-color: var(--accent); }
-.workflow-track li.finished { border-color: #8bbcad; }
+.workspace-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--border); padding-bottom: 1.2rem; }
+.workflow-track { width: min(25rem, 100%); margin: 0 0 0 auto; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; }
+.workflow-track li { min-width: 0; border-bottom: 2px solid transparent; color: var(--muted); }
+.workflow-step { display: flex; align-items: center; justify-content: center; gap: .4rem; width: 100%; min-height: 44px; padding: .35rem .1rem; border: 0; background: transparent; font-size: .83rem; font-weight: 600; line-height: 1.3; }
+.workflow-step:hover:not(:disabled) { background: var(--surface); }
+.workflow-step:disabled { color: inherit; opacity: .75; }
+.workflow-track li[aria-current] .workflow-step:disabled { opacity: 1; }
+.workflow-marker { display: inline-grid; place-items: center; flex: 0 0 1.25rem; width: 1.25rem; height: 1.25rem; border: 1px solid var(--border); border-radius: 50%; font-size: .75rem; }
+.workflow-track li[aria-current], .workflow-track li[data-complete="true"] { color: var(--accent); }
+.workflow-track li[aria-current] { border-bottom-color: var(--accent); }
+.workflow-track li[aria-current] .workflow-marker { border-color: var(--accent); }
+.workflow-track li[data-complete="true"] .workflow-marker { background: var(--accent); border-color: var(--accent); color: #fff; }
+.workflow-complete-label { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .brief-section { max-width: 50rem; padding: 1rem 0 2rem; }
 .topic-brief { display: grid; gap: 1rem; }
 .topic-brief textarea { min-height: 8rem; padding: 1rem; }
@@ -197,7 +204,7 @@ a { color: #0068c9; }
   .writer-shell .studio-mark, .writer-shell .sidebar > label, .writer-shell .new-brief { margin: 1rem 1rem 0; }
   .writer-shell .sidebar-group, .writer-shell .run-meta { order: 2; margin: 0 1rem 1rem; }
   .workflow-track { gap: .4rem; }
-  .workflow-track li { font-size: .8rem; }
+  .workflow-step { flex-direction: column; gap: .3rem; font-size: .8rem; }
   .status-bar, .tabs { gap: .7rem; }
   .tabs { flex-wrap: wrap; }
 }
