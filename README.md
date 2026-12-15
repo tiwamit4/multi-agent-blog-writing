@@ -169,8 +169,10 @@ Topic Discovery from the Workspace control in the sidebar. Discovery ideas can
 be passed directly to Blog Writer with "Write this topic". `frontend/server.ts` uses
 Bun's native HTTP server and HTML bundler to serve React, with hot reloading.
 Browser requests to `/api/*` are forwarded to the existing Python API.
-In the Bun sidebar, use **Past blogs** to delete a finished article or
-**Persistent runs** to delete a completed or failed run. Both ask for confirmation.
+In the Blog Writer sidebar, use **Past blogs** to open finished articles or
+**Workflow history** to revisit saved stages. On mobile, both are under **History**.
+Deleting a blog from either section requires confirmation and removes its saved
+runs and output.
 Open a finished blog to see the rendered article and its images. **Download ZIP**
 includes the Markdown and generated images with working relative image paths.
 Only when starting Bun separately, set `API_BASE_URL` in `frontend/.env` to change the backend URL.

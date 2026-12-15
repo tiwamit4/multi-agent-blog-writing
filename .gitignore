@@ -26,6 +26,9 @@ frontend/.bun/
 frontend/*.tsbuildinfo
 frontend/coverage/
 
+# Locally installed Codex skill (see README_details.txt)
+/.agents/skills/ui-ux-pro-max/
+
 # Local OS and editor files
 .DS_Store
 Thumbs.db

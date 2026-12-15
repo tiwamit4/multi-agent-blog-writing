@@ -96,11 +96,47 @@ Run the React frontend:
 
 Set API_BASE_URL in frontend/.env before bun run dev if the API is not running at http://127.0.0.1:8000. Bun's native server in frontend/server.ts bundles React and proxies /api/* requests to this backend.
 
+Optional UI Design Skill: UI UX Pro Max (Codex)
+
+UI UX Pro Max is a Codex skill for reviewing layout, typography, accessibility,
+and responsive design. It is not installed with pip or required by the app.
+Its search script uses the Python standard library and runs in the existing venv.
+
+From the repository root in PowerShell, set the Python executable:
+
+    $python = 'D:\code\.venv\Scripts\python.exe'
+    & $python --version
+
+Activation is optional. You can run
+    & 'D:\code\.venv\Scripts\Activate.ps1'
+if PowerShell allows it. If script execution is blocked, use $python directly as
+shown here; you do not need to change execution policy.
+
+Install for a fresh checkout with Codex's built-in skill installer:
+
+    $codexHome = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { Join-Path $HOME '.codex' }
+    $installer = Join-Path $codexHome 'skills\.system\skill-installer\scripts\install-skill-from-github.py'
+    & $python $installer --repo nextlevelbuilder/ui-ux-pro-max-skill --ref v2.15.0 --path .claude/skills/ui-ux-pro-max --dest .agents/skills --method download
+
+Alternatively, if Node.js and npm are installed, use the upstream installer
+from the repository root: npx ui-ux-pro-max-cli init --ai codex
+Use only one installer. The skill belongs under .agents/skills/ui-ux-pro-max.
+
+Verify the skill with a local query that does not edit the app:
+
+    & $python -B -X utf8 '.\.agents\skills\ui-ux-pro-max\scripts\search.py' 'keyboard focus navigation' --domain ux -n 3
+
+Start a new Codex turn and ask: "Use UI UX Pro Max to audit the Blog Writer
+sidebar and workflow header on desktop and mobile. Keep the approval workflow
+unchanged and propose improvements before editing code."
+
+Source: https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/releases/tag/v2.15.0
+
 New finalizations save Markdown under output/runs/<blog-id>/<finalization-run-id>/article.md and images under output/images/<blog-slug>/<blog-id>/<finalization-run-id>/. Older runs still use their original locations.
 
 Blog Writer supports Auto, Always search, and No web search. An explicit freshness window applies whenever research runs. During section review, Claim review flags likely numbers, quotes, and comparisons for human review next to approved source excerpts. Review marks are saved in the browser for that draft; they are not automatic fact checks or an approval requirement.
 
-The Persistent runs panel lists recent SQLite-backed operations. Completed runs can be reopened. The database stores the plan, evidence, completed sections, metrics, logs, elapsed time, errors, and run status.
+The Workflow history panel lists recent SQLite-backed operations. Completed runs can be reopened. The database stores the plan, evidence, completed sections, metrics, logs, elapsed time, errors, and run status.
 
 Cancellation is cooperative: it takes effect after the currently active external API request returns. Completed sections are not published as a final result for a cancelled job.
 

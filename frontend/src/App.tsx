@@ -12,7 +12,9 @@ import {
   deleteBlog
 } from "./api";
 import DiscoveryWorkspace from "./DiscoveryWorkspace";
+import HistoryDrawer from "./HistoryDrawer";
 import OutlineEditor from "./OutlineEditor";
+import PastBlogs from "./PastBlogs";
 import StudioMark from "./StudioMark";
 import WritingProgress from "./WritingProgress";
 import ExecutionLogs from "./ExecutionLogs";
@@ -75,6 +77,8 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
   const [approvalError, setApprovalError] = useState("");
   const [pollError, setPollError] = useState("");
   const hydratedRunId = useRef<string | null>(null);
+  const workspaceRef = useRef<HTMLElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const [evidence, setEvidence] = useState<EvidenceItem[]>([]);
   const [planJson, setPlanJson] = useState("");
   const [sections, setSections] = useState<SectionDraft[]>([]);
@@ -124,6 +128,12 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     setError("");
     setApprovalError("");
     setPollError("");
+  }
+
+  function openReview(snapshot: RunSnapshot) {
+    if (snapshot.phase === "finalizing") setResultTab("Preview");
+    if (snapshot.run_id !== runId) openRun(snapshot);
+    workspaceRef.current?.scrollIntoView({ block: "start" });
   }
 
   async function removeBlog(snapshot: RunSnapshot) {
@@ -256,31 +266,13 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
     <div><button type="submit" className="primary" disabled={isActive || busy || !topic.trim()}>Gather evidence</button></div>
   </form>;
 
-  return (
-    <main className="app-shell writer-shell">
-      <aside className="sidebar">
-        <StudioMark />
-        <label>Workspace<select value={workspace} onChange={event => onWorkspace(event.target.value)}>
-          <option>Blog Writer</option><option>Topic Discovery</option>
-        </select></label>
-        {runId && <details className="new-brief" open={Boolean(handoff.version) || undefined}>
-          <summary>Create a blog</summary>{brief}
-        </details>}
+  function renderHistory(onSelect: typeof openReview) {
+    return <>
+        <PastBlogs runs={savedRuns} disabled={isActive || busy} onOpen={onSelect}
+          onDelete={item => void removeBlog(item)} />
         <div className="sidebar-group">
-          <h3>Past blogs</h3>
-          {savedRuns.some(item => item.current_state.final) ? savedRuns.filter(item => item.current_state.final).map(item => (
-            <div className="saved-blog-row" key={item.run_id}>
-              <button className="history-item" disabled={isActive || busy} onClick={() => openRun(item)}>
-                {item.current_state.plan?.blog_title ?? item.current_state.topic ?? "Saved blog"}
-                {item.current_state.article_version_id && <small>Version {item.current_state.article_version_id.slice(0, 8)}</small>}
-              </button>
-              <button className="delete-button" type="button" aria-label={`Delete ${item.current_state.plan?.blog_title ?? item.current_state.topic ?? "saved blog"}`} disabled={isActive || busy} onClick={() => void removeBlog(item)}>Delete</button>
-            </div>
-          )) : <p className="caption">No saved blogs found.</p>}
-        </div>
-        <div className="sidebar-group">
-          <h3>Persistent runs</h3>
-          <button disabled={busy} onClick={() => void refreshHistory()}>Refresh runs</button>
+          <h3>Workflow history</h3>
+          <button disabled={busy} onClick={() => void refreshHistory()}>Refresh history</button>
           {historyError && <p role="alert" className="caption">{historyError}</p>}
           {Array.from(groupBlogRuns(savedRuns), ([id, runs]) => {
             const latest = runs[0];
@@ -290,7 +282,7 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
               <div className="phase-list">
                 {runs.slice().reverse().map(item => <button key={item.run_id}
                   className="phase-row" aria-current={item.run_id === runId || undefined}
-                  disabled={isActive || busy} onClick={() => openRun(item)}>
+                  disabled={isActive || busy} onClick={() => onSelect(item)}>
                   <span>{item.phase.replaceAll("_", " ")}</span><small>{item.status}</small>
                 </button>)}
                 {runs.every(item => terminalStatuses.has(item.status)) &&
@@ -307,16 +299,31 @@ function BlogWriterApp({ workspace, onWorkspace, handoff }: {
             <code>{runId.slice(0, 8)}</code>
           </div>
         )}
+    </>;
+  }
+
+  return (
+    <main className="app-shell writer-shell">
+      <aside className="sidebar">
+        <StudioMark />
+        <label>Workspace<select value={workspace} onChange={event => onWorkspace(event.target.value)}>
+          <option>Blog Writer</option><option>Topic Discovery</option>
+        </select></label>
+        {runId && <details className="new-brief" open={Boolean(handoff.version) || undefined}>
+          <summary>Create a blog</summary>{brief}
+        </details>}
+        <div className="sidebar-history">{renderHistory(openReview)}</div>
       </aside>
 
-      <section className="workspace">
+      <section className="workspace" ref={workspaceRef}>
         <header className="workspace-heading">
-          <h1>Blog Writing Agent</h1>
-          <WritingProgress run={run} savedRuns={savedRuns} disabled={busy || isActive}
-            onOpen={snapshot => {
-              if (snapshot.phase === "finalizing") setResultTab("Preview");
-              if (snapshot.run_id !== runId) openRun(snapshot);
-            }} />
+          <h1 ref={headingRef} tabIndex={-1}>Blog Writing Agent</h1>
+          <HistoryDrawer>{close => renderHistory(snapshot => {
+            close();
+            openReview(snapshot);
+            headingRef.current?.focus({ preventScroll: true });
+          })}</HistoryDrawer>
+          <WritingProgress run={run} savedRuns={savedRuns} disabled={busy || isActive} onOpen={openReview} />
         </header>
         {!runId && <section className="brief-section"><h2>Create a blog</h2>{brief}</section>}
         {(error || pollError || run?.error) && (

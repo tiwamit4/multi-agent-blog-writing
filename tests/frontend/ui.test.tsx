@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import App, { groupBlogRuns } from "../../frontend/src/App";
 import ArticlePreview from "../../frontend/src/ArticlePreview";
 import OutlineEditor from "../../frontend/src/OutlineEditor";
+import PastBlogs from "../../frontend/src/PastBlogs";
 import WritingProgress, { writingStages } from "../../frontend/src/WritingProgress";
 import type { Plan } from "../../frontend/src/types";
 import { DiscoveryResults, discoveryPrompt } from "../../frontend/src/DiscoveryWorkspace";
@@ -20,11 +21,33 @@ test("history groups phases by blog identity, not by matching titles", () => {
 
 test("initial workspace shows blog creation and saved-run controls", () => {
   const html = renderToStaticMarkup(<App />);
-  for (const label of ["Blog Writing Agent", "Create a blog", "Past blogs", "Persistent runs", "Gather evidence"]) {
+  for (const label of ["Blog Writing Agent", "Create a blog", "Past blogs", "Workflow history", "Refresh history", "Gather evidence"]) {
     expect(html).toContain(label);
   }
   expect(html).not.toContain("Usage and performance");
-  expect(html).toContain('<header class="workspace-heading"><h1>Blog Writing Agent</h1><ol class="workflow-track"');
+  expect(html).toMatch(/<header class="workspace-heading">.*<ol class="workflow-track"/);
+  expect(html).toContain('class="history-trigger" aria-haspopup="dialog"');
+  expect(html).toContain('class="history-drawer" aria-labelledby=');
+});
+
+test("past blogs starts collapsed and offers more after the three newest saved articles", () => {
+  const runs = ["Draft article", "Newest article", "Second article", "Third article", "Older article"].map((topic, index): RunSnapshot => ({
+    run_id: `article-${index}`, phase: index ? "finalizing" : "writing", status: "completed", elapsed_seconds: 0,
+    target_word_range: [120, 300], current_state: { topic, final: index ? "# Published" : undefined },
+    metrics: {}, logs: [], node_counts: {},
+  }));
+  const render = (items: RunSnapshot[]) => renderToStaticMarkup(
+    <PastBlogs runs={items} disabled={false} onOpen={() => {}} onDelete={() => {}} />
+  );
+  const html = render(runs);
+  expect(html).toContain('<details class="sidebar-group past-blogs"><summary>Past blogs</summary>');
+  expect(Array.from(html.matchAll(/class="history-item">([^<]+)/g), match => match[1])).toEqual([
+    "Newest article", "Second article", "Third article",
+  ]);
+  expect(html).toContain("Show more");
+  expect(html).toContain('aria-expanded="false"');
+  expect(render(runs.slice(0, 4))).not.toContain("Show more");
+  expect(render([])).toContain("No saved blogs found.");
 });
 
 test("writing progress ticks only completed stages and keeps the active step visible", () => {
